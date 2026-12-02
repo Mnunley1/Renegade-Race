@@ -12,6 +12,9 @@ const state = vi.hoisted(() => ({
   role: "org:member",
   edit: "",
   canManage: true as boolean | undefined,
+  ready: true,
+  teamLoaded: true,
+  upload: vi.fn(),
   query: vi.fn(),
   action: vi.fn(),
   mutation: vi.fn(),
@@ -23,6 +26,7 @@ const state = vi.hoisted(() => ({
     ownerId: "owner",
     description: "Race together",
     location: "Austin",
+    racingType: "real-world",
     specialties: [],
     requirements: [],
     availableSeats: 1,
@@ -40,7 +44,7 @@ vi.mock("@clerk/nextjs", () => ({
   OrganizationProfile: () => <div>Organization membership controls</div>,
 }))
 vi.mock("@/hooks/useAccountAuth", () => ({
-  useAccountAuth: () => ({ isReady: true, accountKey: "member-org_a" }),
+  useAccountAuth: () => ({ isReady: state.ready, accountKey: "member-org_a" }),
   useAccountActivity: () => {
     const ref = useRef(true)
     useEffect(
@@ -68,7 +72,7 @@ vi.mock("@/components/grid/team-applications-review", () => ({
 vi.mock("@/components/account-auth-boundary", () => ({
   AccountAuthBoundary: ({ children }: { children: () => ReactNode }) => children(),
 }))
-vi.mock("@convex-dev/r2/react", () => ({ useUploadFile: () => vi.fn() }))
+vi.mock("@convex-dev/r2/react", () => ({ useUploadFile: () => state.upload }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
   usePathname: () => "/motorsports/profile/team",
@@ -79,7 +83,7 @@ vi.mock("convex/react", () => ({
     const name = getFunctionName(fn)
     state.query(name, args)
     if (args === "skip") return
-    if (name === "teams:getById") return state.team
+    if (name === "teams:getById") return state.teamLoaded ? state.team : undefined
     if (name === "teams:getSimilar") return []
     if (name === "teamOrganizations:capabilities")
       return state.canManage === undefined
@@ -99,6 +103,9 @@ beforeEach(() => {
   state.role = "org:member"
   state.edit = ""
   state.canManage = true
+  state.ready = true
+  state.teamLoaded = true
+  state.upload.mockReset()
   state.team.isActive = true
   state.query.mockClear()
   state.action.mockReset().mockResolvedValue({})
@@ -183,6 +190,57 @@ it("updates an authorized existing team instead of creating another profile", as
   )
   expect(state.mutation).not.toHaveBeenCalledWith("teams:create", expect.anything())
   expect(state.action).not.toHaveBeenCalled()
+})
+
+it("waits for the account handshake before submitting a shared profile or uploading a logo", async () => {
+  state.ready = false
+  const view = render(<CreateTeamProfilePage />)
+  fireEvent.click(screen.getByRole("checkbox", { name: "Share this team with Apex members" }))
+  const submit = screen.getByRole("button", { name: "Create Team Profile" })
+  expect(submit).toBeDisabled()
+  fireEvent.submit(submit.closest("form")!)
+  const logo = view.container.querySelector('input[type="file"]')!
+  expect(logo).toBeDisabled()
+  fireEvent.change(logo, {
+    target: { files: [new File(["synthetic"], "team.png", { type: "image/png" })] },
+  })
+  expect(state.action).not.toHaveBeenCalled()
+  expect(state.mutation).not.toHaveBeenCalled()
+  expect(state.upload).not.toHaveBeenCalled()
+  state.ready = true
+  view.rerender(<CreateTeamProfilePage />)
+  expect(submit).toBeEnabled()
+  fireEvent.submit(submit.closest("form")!)
+  await waitFor(() => expect(state.action).toHaveBeenCalled())
+})
+
+it("shows the saved racing type when the existing profile arrives asynchronously", async () => {
+  state.edit = "team"
+  state.teamLoaded = false
+  const view = render(<CreateTeamProfilePage />)
+  expect(screen.getByText("Loading team profile…")).toBeInTheDocument()
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
+  state.teamLoaded = true
+  view.rerender(<CreateTeamProfilePage />)
+  await waitFor(() =>
+    expect(screen.getByRole("combobox", { name: "Racing Type *" })).toHaveTextContent(
+      "Real-World Racing"
+    )
+  )
+  fireEvent.change(screen.getByRole("textbox", { name: "Description *" }), {
+    target: { value: "Updated team description" },
+  })
+  fireEvent.submit(screen.getByRole("button", { name: "Save Team Profile" }).closest("form")!)
+  await waitFor(() =>
+    expect(state.mutation).toHaveBeenCalledWith(
+      "teams:update",
+      expect.objectContaining({
+        teamId: "team",
+        racingType: "real-world",
+        description: "Updated team description",
+      })
+    )
+  )
 })
 
 it("offers membership refresh to returning invited members", async () => {

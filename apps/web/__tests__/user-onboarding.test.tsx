@@ -43,6 +43,7 @@ const authenticateWithRedirect = vi.fn()
 const prepareEmailAddressVerification = vi.fn()
 
 vi.mock("@clerk/nextjs", () => ({
+  useUser: () => ({ isSignedIn: false }),
   useSignUp: () => ({
     signUp: {
       create: signUpCreate,
