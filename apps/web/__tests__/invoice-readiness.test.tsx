@@ -46,6 +46,11 @@ vi.mock("next/navigation", () => ({ useParams: () => ({ id: mock.invoiceId }) })
 vi.mock("sonner", () => ({ toast: { success: mock.success, error: mock.error } }))
 vi.mock("@/lib/error-handler", () => ({ handleErrorWithContext: mock.handleError }))
 vi.mock("convex/react", () => ({
+  useConvex: () => ({
+    query: () => {
+      throw new Error("Unexpected booking rollout read")
+    },
+  }),
   useConvexAuth: () => ({
     isLoading: mock.convexLoading,
     isAuthenticated: mock.convexAuthenticated,
@@ -123,11 +128,16 @@ function switchAccount() {
 }
 function submitDraft() {
   fireEvent.click(screen.getByRole("button", { name: "Create invoice" }))
+  fireEvent.click(screen.getByRole("button", { name: "Standalone invoice" }))
   const form = within(screen.getByRole("form", { name: "Create invoice" }))
   fireEvent.change(form.getByLabelText("Title"), { target: { value: "Private draft" } })
   const recipientSelect = form.getAllByRole("combobox")[0]
   if (!recipientSelect) throw new Error("Recipient selector missing")
-  fireEvent.change(recipientSelect, { target: { value: "recipient" } })
+  fireEvent.focus(recipientSelect)
+  fireEvent.keyDown(recipientSelect, { key: "Enter" })
+  const item = within(form.getByRole("group", { name: "Line item 1" }))
+  fireEvent.change(item.getByLabelText("Description"), { target: { value: "Service" } })
+  fireEvent.change(item.getByLabelText("Unit price ($)"), { target: { value: "10.23" } })
   fireEvent.submit(screen.getByRole("form", { name: "Create invoice" }))
 }
 beforeEach(() => {
@@ -203,6 +213,7 @@ it("waits for the Clerk user and session identity to agree before querying", () 
 it("does not reuse a draft after account or session changes", () => {
   const view = render(<InvoicesPage />)
   fireEvent.click(screen.getByRole("button", { name: "Create invoice" }))
+  fireEvent.click(screen.getByRole("button", { name: "Standalone invoice" }))
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Private draft" } })
   switchAccount()
   mock.convexLoading = true
@@ -211,6 +222,7 @@ it("does not reuse a draft after account or session changes", () => {
   mock.convexLoading = false
   view.rerender(<InvoicesPage />)
   fireEvent.click(screen.getByRole("button", { name: "Create invoice" }))
+  fireEvent.click(screen.getByRole("button", { name: "Standalone invoice" }))
   expect(screen.getByLabelText("Title")).toHaveValue("")
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Session draft" } })
   mock.sessionId = "session-c"

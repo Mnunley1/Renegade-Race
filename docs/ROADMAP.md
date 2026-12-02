@@ -1,6 +1,6 @@
 # Renegade Race Rentals — Current Roadmap
 
-_Last updated: November 21, 2026_
+_Last updated: December 1, 2026_
 
 ## Approved direction
 
@@ -10,9 +10,14 @@ This is the REN-14 decision approved on November 21, 2026. Product and release
 owner: **Malcolm**. The named lead for any future pilot's day-to-day operations is
 **TBD**; a pilot is not approved by this decision.
 
-The current navigation remains **Rentals, Coaching, Paddock**, with signed-in tools
-in the user menu and contextual profile access. Retain the red-and-white racing
-identity. The May roadmap preserved below is historical exploration, not a list
+The approved navigation is **Rentals, Coaching, Paddock, The Grid**, with signed-in
+tools in the user menu and contextual profile access. On December 1 the owner
+approved restoring The Grid network and adding unpaid, event-specific seat
+announcements and driver inquiries. This is separate from deferred paid seat
+bookings: inquiries reserve no capacity, create no booking and collect no payment.
+See [The Grid](the-grid.md) and REN-77 for implementation and rollout boundaries.
+The restored flow is locally implemented; matching backend/frontend staging
+rollout is a separate verification step. Retain the red-and-white racing identity. The May roadmap preserved below is historical exploration, not a list
 of approved commitments or an accurate statement of what is currently live.
 
 ## Next milestone — Existing marketplace release readiness

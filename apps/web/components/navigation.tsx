@@ -12,7 +12,7 @@ import {
   SheetTrigger,
 } from "@workspace/ui/components/sheet"
 import { cn } from "@workspace/ui/lib/utils"
-import { Car, GraduationCap, Home, Menu } from "lucide-react"
+import { Car, Flag, GraduationCap, Home, Menu } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -24,6 +24,7 @@ const NAV_LINKS = [
   { href: "/vehicles", label: "Rentals", icon: Car },
   { href: "/coaches", label: "Coaching", icon: GraduationCap },
   { href: "/paddock", label: "Paddock", icon: Home },
+  { href: "/motorsports", label: "The Grid", icon: Flag },
 ] as const
 
 const sidebarLinkClass =
@@ -48,7 +49,7 @@ function MobileSidebar() {
       <SheetContent className="w-72 p-0" side="left">
         <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
         <SheetDescription className="sr-only">
-          Browse rentals, coaching, and the paddock. Account tools are in the user menu.
+          Browse The Grid, rentals, coaching, and the paddock. Account tools are in the user menu.
         </SheetDescription>
         <div className="flex h-full flex-col">
           <div className="flex items-center gap-2.5 border-border border-b p-6">

@@ -248,7 +248,7 @@ it("does not substitute the rental subtotal for a charge when initialization fai
   mock.reservation = { ...reservation, status: "approved", paymentStatus: "pending" }
   mock.createPaymentIntent.mockRejectedValue(new Error("Payment service unavailable"))
   render(<PayPage />)
-  expect(await screen.findByText("Unavailable")).toBeInTheDocument()
+  expect(await screen.findAllByText("Unavailable")).toHaveLength(2)
   expect(screen.getAllByText("$30.69").length).toBeGreaterThan(0)
   expect(screen.getByText("Total due").parentElement).not.toHaveTextContent("$30.69")
   expect(screen.queryByRole("button", { name: "Pay $30.69" })).toBeNull()
@@ -365,6 +365,12 @@ it("shows the persisted full quote consistently to the renter and approving host
     ],
     vehicle: { ...reservation.vehicle, dailyRate: 99999, addOns: [] },
   }
+  mock.createPaymentIntent.mockResolvedValue({
+    clientSecret: "synthetic_secret",
+    amount: 3793,
+    processingFee: 147,
+    chargeAmount: 3940,
+  })
   for (const View of [RequestSentPage, HostReservationsPage, PayPage]) {
     mock.userId = View === HostReservationsPage ? "owner" : "renter"
     mock.reservation = {

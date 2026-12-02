@@ -35,12 +35,15 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { use, useEffect, useState } from "react"
 import { toast } from "sonner"
+import { TeamApplicationsReview } from "@/components/grid/team-applications-review"
+import { TeamOrganizationLink, teamOrganizationsEnabled } from "@/components/grid/team-organization"
 import { ProfileAnalytics } from "@/components/profile-analytics"
 import Image from "@/components/public-image"
 import { TeamApplicationForm } from "@/components/team-application-form"
 import { TeamCalendar } from "@/components/team-calendar"
 import { TeamCard } from "@/components/team-card"
 import { TeamRoster } from "@/components/team-roster"
+import { useAccountActivity } from "@/hooks/useAccountAuth"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
@@ -87,12 +90,23 @@ function _getWebsiteUrl(website: string): string {
 
 export default function TeamDetailPage({ params }: TeamDetailPageProps) {
   const { id } = use(params)
+  return <TeamDetailSession id={id} key={id} />
+}
+
+function TeamDetailSession({ id }: { id: string }) {
+  const active = useAccountActivity()
   const { user } = useUser()
   const router = useRouter()
   const teamId = id as Id<"teams">
   const team = useQuery(api.teams.getById, { teamId })
   const similarTeams = useQuery(api.teams.getSimilar, { teamId })
   const isOwner = team && user ? team.ownerId === user.id : false
+  const capabilities = useQuery(
+    api.teamOrganizations.capabilities,
+    teamOrganizationsEnabled() && user ? { teamId } : "skip"
+  )
+  const canManage = teamOrganizationsEnabled() ? capabilities?.canManage === true : isOwner
+  const canDelete = isOwner && !team?.clerkOrganizationId
   const createConversation = useMutation(api.conversations.createMotorsportsConversation)
   const recordView = useMutation(api.profileViews.recordView)
   const updateTeam = useMutation(api.teams.update)
@@ -109,7 +123,9 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
     }
   }, [team, user, isOwner, teamId, recordView])
 
-  if (team === undefined) {
+  const waitingForHiddenTeamAccess =
+    team?.isActive === false && teamOrganizationsEnabled() && !!user && capabilities === undefined
+  if (team === undefined || waitingForHiddenTeamAccess) {
     return (
       <div className="container mx-auto px-4 py-8">
         <Skeleton className="mb-6 h-10 w-40" />
@@ -182,9 +198,9 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
     )
   }
 
-  // Allow owners to see their team profile even if it's hidden
+  // Verified team managers can review and reactivate a hidden profile.
   const isHidden = team.isActive === false
-  if (isHidden && !isOwner) {
+  if (isHidden && !canManage) {
     return (
       <div className="container mx-auto px-4 py-8">
         <nav className="mb-3 flex items-center gap-1.5 text-sm">
@@ -217,12 +233,14 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
     setIsToggling(true)
     try {
       await updateTeam({ teamId, isActive: !team.isActive })
+      if (!active()) return
       toast.success(
         team.isActive
           ? "Team profile hidden successfully"
           : "Team profile made visible successfully"
       )
     } catch (error) {
+      if (!active()) return
       handleErrorWithContext(error, {
         action: "update team visibility",
         customMessages: {
@@ -230,7 +248,7 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
         },
       })
     } finally {
-      setIsToggling(false)
+      if (active()) setIsToggling(false)
     }
   }
 
@@ -238,9 +256,11 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
     setIsDeleting(true)
     try {
       await deleteTeam({ teamId })
+      if (!active()) return
       toast.success("Team deleted successfully")
       router.push("/motorsports/teams")
     } catch (error) {
+      if (!active()) return
       handleErrorWithContext(error, {
         action: "delete team",
         customMessages: {
@@ -248,8 +268,8 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
         },
       })
     } finally {
-      setIsDeleting(false)
-      setShowDeleteDialog(false)
+      if (active()) setIsDeleting(false)
+      if (active()) setShowDeleteDialog(false)
     }
   }
 
@@ -267,7 +287,7 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
         <span className="truncate text-foreground">{team.name}</span>
       </nav>
 
-      {isHidden && isOwner && (
+      {isHidden && canManage && (
         <div className="mb-6 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
           <EyeOff className="size-5 text-amber-600" />
           <div className="flex-1">
@@ -399,9 +419,11 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
 
           <TeamRoster isOwner={isOwner} teamId={teamId} />
 
-          <TeamCalendar isOwner={isOwner} teamId={teamId} />
+          <TeamCalendar isOwner={canManage} teamId={teamId} />
 
-          <TeamApplicationForm teamId={teamId} />
+          {teamOrganizationsEnabled() && canManage && <TeamApplicationsReview teamId={teamId} />}
+
+          {!canManage && <TeamApplicationForm teamId={teamId} />}
 
           {similarTeams && similarTeams.length > 0 && (
             <div>
@@ -426,6 +448,19 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
         </div>
 
         <div className="space-y-6">
+          {teamOrganizationsEnabled() && isOwner && !team.clerkOrganizationId && (
+            <TeamOrganizationLink teamId={teamId} />
+          )}
+          {teamOrganizationsEnabled() && canManage && team.clerkOrganizationId && (
+            <Button asChild variant="outline">
+              <Link href="/motorsports/organization">Team workspace & members</Link>
+            </Button>
+          )}
+          {teamOrganizationsEnabled() && user && team.clerkOrganizationId && !canManage && (
+            <Button asChild variant="outline">
+              <Link href="/motorsports/organization">Select workspace or refresh team access</Link>
+            </Button>
+          )}
           {isOwner && <ProfileAnalytics profileId={teamId} profileType="team" />}
 
           {user && !isOwner && (
@@ -441,9 +476,9 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
                         conversationType: "team",
                         teamId,
                       })
-                      router.push(`/messages/${conversationId}`)
+                      if (active()) router.push(`/messages/${conversationId}`)
                     } catch {
-                      toast.error("Failed to start conversation")
+                      if (active()) toast.error("Failed to start conversation")
                     }
                   }}
                 >
@@ -571,15 +606,15 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
               </Card>
             )}
 
-          {isOwner && (
+          {canManage && (
             <Card>
               <CardHeader>
                 <CardTitle>Manage Team</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-muted-foreground text-sm">
-                  You own this team profile. You can edit it, hide it from public view, or delete it
-                  permanently.
+                  Manage this team profile and its public visibility. Organization membership and
+                  personal accounts remain separate.
                 </p>
                 <div className="flex flex-col gap-2">
                   <Button asChild variant="outline">
@@ -601,14 +636,16 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
                     })()}
                     {team.isActive ? "Hide Team" : "Show Team"}
                   </Button>
-                  <Button
-                    disabled={isDeleting}
-                    onClick={() => setShowDeleteDialog(true)}
-                    variant="destructive"
-                  >
-                    <Trash2 className="mr-2 size-4" />
-                    Delete Team
-                  </Button>
+                  {canDelete && (
+                    <Button
+                      disabled={isDeleting}
+                      onClick={() => setShowDeleteDialog(true)}
+                      variant="destructive"
+                    >
+                      <Trash2 className="mr-2 size-4" />
+                      Delete Team
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -628,9 +665,9 @@ export default function TeamDetailPage({ params }: TeamDetailPageProps) {
                   conversationType: "team",
                   teamId,
                 })
-                router.push(`/messages/${conversationId}`)
+                if (active()) router.push(`/messages/${conversationId}`)
               } catch {
-                toast.error("Failed to start conversation")
+                if (active()) toast.error("Failed to start conversation")
               }
             }}
           >

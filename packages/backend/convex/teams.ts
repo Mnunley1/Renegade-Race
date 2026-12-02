@@ -1,10 +1,12 @@
 import { v } from "convex/values"
 import { mutation, query } from "./_generated/server"
 import { requirePublicMediaFields } from "./r2"
+import { activeTeamOrganization, requireTeamAccess } from "./teamAccess"
 import { getCurrentUserOrThrow } from "./users"
 
 export const create = mutation({
   args: {
+    linkOrganization: v.optional(v.boolean()),
     name: v.string(),
     description: v.string(),
     logoUrl: v.optional(v.string()),
@@ -39,8 +41,20 @@ export const create = mutation({
       url: args.logoUrl,
     })
 
+    const { linkOrganization, ...profile } = args
+    const clerkOrganizationId = linkOrganization
+      ? await activeTeamOrganization(ctx, user.externalId)
+      : undefined
+    if (clerkOrganizationId) {
+      const linked = await ctx.db
+        .query("teams")
+        .withIndex("by_organization", (q) => q.eq("clerkOrganizationId", clerkOrganizationId))
+        .first()
+      if (linked) throw new Error("This organization already has a team profile")
+    }
     const teamId = await ctx.db.insert("teams", {
-      ...args,
+      ...profile,
+      clerkOrganizationId,
       ownerId: user.externalId,
       isActive: true,
       createdAt: Date.now(),
@@ -92,10 +106,7 @@ export const update = mutation({
     const user = await getCurrentUserOrThrow(ctx)
     const { teamId, ...updates } = args
 
-    const team = await ctx.db.get(teamId)
-    if (!team || team.ownerId !== user.externalId) {
-      throw new Error("Not authorized to update this team")
-    }
+    const team = await requireTeamAccess(ctx, teamId, user.externalId)
 
     await requirePublicMediaFields(ctx, user, {
       kind: "general",
@@ -179,6 +190,9 @@ export const deleteTeam = mutation({
       throw new Error("Not authorized to delete this team")
     }
 
+    if (team.clerkOrganizationId) {
+      throw new Error("Organization-linked teams must be deactivated to preserve team history")
+    }
     await ctx.db.delete(args.teamId)
     return true
   },

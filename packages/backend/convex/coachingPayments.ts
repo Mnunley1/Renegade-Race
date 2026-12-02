@@ -9,7 +9,7 @@ import { calculateDaysBetween } from "./dateUtils"
 import { ErrorCode, throwError } from "./errors"
 import { getWebUrl } from "./helpers"
 import { logError } from "./logger"
-import { buildDestinationChargeAmounts } from "./pricing"
+import { buildDestinationChargeAmounts, grossUpForStripeCardFees } from "./pricing"
 import { rateLimiter } from "./rateLimiter"
 import {
   assertPayoutAccountNotRevoked,
@@ -62,6 +62,7 @@ function recalcTotal(
 export const createCheckoutSession = action({
   args: {
     bookingId: v.id("coachingBookings"),
+    expectedChargeAmount: v.optional(v.number()),
   },
   handler: async (ctx, args): Promise<{ sessionId: string; url: string | null }> => {
     const identity = await ctx.auth.getUserIdentity()
@@ -118,6 +119,14 @@ export const createCheckoutSession = action({
 
     if (booking.totalAmount < MIN_AMOUNT_CENTS || booking.totalAmount > MAX_AMOUNT_CENTS) {
       throwError(ErrorCode.INVALID_AMOUNT, "Booking amount out of allowed range")
+    }
+
+    const chargeAmount = grossUpForStripeCardFees(booking.totalAmount)
+    if (args.expectedChargeAmount !== undefined && args.expectedChargeAmount !== chargeAmount) {
+      throwError(
+        ErrorCode.PRICE_CHANGED,
+        "The payment total has changed. Refresh the booking price before continuing."
+      )
     }
 
     // Verify coach's Stripe Connect account is ready
@@ -541,6 +550,9 @@ export const getBookingForCheckout = action({
     endDate: string
     startTime?: string
     totalAmount: number
+    processingFee: number
+    chargeAmount: number
+    cardFeeQuoteVersion: 1
     eventName?: string
   } | null> => {
     const identity = await ctx.auth.getUserIdentity()
@@ -570,6 +582,9 @@ export const getBookingForCheckout = action({
       endDate: booking.endDate,
       startTime: booking.startTime,
       totalAmount: booking.totalAmount,
+      processingFee: grossUpForStripeCardFees(booking.totalAmount) - booking.totalAmount,
+      chargeAmount: grossUpForStripeCardFees(booking.totalAmount),
+      cardFeeQuoteVersion: 1,
       eventName: booking.eventName,
     }
   },

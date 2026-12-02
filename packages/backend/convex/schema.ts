@@ -4,6 +4,27 @@ import { v } from "convex/values"
 import { refundObservation, settlementEvidence } from "./rentalSettlementValidators"
 
 export default defineSchema({
+  seatAnnouncements: defineTable({
+    teamId: v.id("teams"),
+    eventId: v.id("teamEvents"),
+    title: v.string(),
+    description: v.string(),
+    availableSeats: v.number(),
+    experience: v.optional(
+      v.union(
+        v.literal("beginner"),
+        v.literal("intermediate"),
+        v.literal("advanced"),
+        v.literal("professional")
+      )
+    ),
+    status: v.union(v.literal("open"), v.literal("closed")),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_team", ["teamId"]),
   // Permanent safety barrier: webhook receipt cleanup must never restore access.
   stripeAccountRevocations: defineTable({
     stripeAccountId: v.string(),
@@ -433,7 +454,8 @@ export default defineSchema({
         v.literal("team"),
         v.literal("driver"),
         v.literal("coaching"),
-        v.literal("seat")
+        v.literal("seat"),
+        v.literal("grid")
       )
     ),
     teamId: v.optional(v.id("teams")),
@@ -442,6 +464,7 @@ export default defineSchema({
     reservationId: v.optional(v.id("reservations")),
     coachingBookingId: v.optional(v.id("coachingBookings")),
     seatBookingId: v.optional(v.id("seatBookings")),
+    seatAnnouncementId: v.optional(v.id("seatAnnouncements")),
     lastMessageAt: v.number(),
     lastMessageText: v.optional(v.string()),
     lastMessageSenderId: v.optional(v.string()),
@@ -461,6 +484,7 @@ export default defineSchema({
     .index("by_renter_active", ["renterId", "isActive"])
     .index("by_owner_active", ["ownerId", "isActive"])
     .index("by_participants", ["renterId", "ownerId"])
+    .index("by_announcement_driver", ["seatAnnouncementId", "renterId"])
     .index("by_last_message", ["lastMessageAt"])
     .index("by_reservation", ["reservationId"])
     .index("by_coaching_booking", ["coachingBookingId"])
@@ -494,6 +518,7 @@ export default defineSchema({
   // New tables for driver-team matching system
   teams: defineTable({
     ownerId: v.string(),
+    clerkOrganizationId: v.optional(v.string()),
     name: v.string(),
     description: v.string(),
     logoUrl: v.optional(v.string()),
@@ -534,7 +559,27 @@ export default defineSchema({
     .index("by_owner", ["ownerId"])
     .index("by_active", ["isActive"])
     .index("by_location", ["location"])
-    .index("by_racing_type", ["racingType"]),
+    .index("by_racing_type", ["racingType"])
+    .index("by_organization", ["clerkOrganizationId"]),
+
+  teamOrganizations: defineTable({
+    organizationId: v.string(),
+    deleted: v.boolean(),
+    providerUpdatedAt: v.number(),
+  }).index("by_organization", ["organizationId"]),
+
+  teamOrganizationMembers: defineTable({
+    organizationId: v.string(),
+    userId: v.string(),
+    membershipId: v.string(),
+    role: v.string(),
+    active: v.boolean(),
+    providerUpdatedAt: v.number(),
+  }).index("by_organization_user", ["organizationId", "userId"]),
+
+  teamOrganizationRevocations: defineTable({
+    membershipId: v.string(),
+  }).index("by_membership", ["membershipId"]),
 
   driverProfiles: defineTable({
     userId: v.string(),
@@ -1261,12 +1306,15 @@ export default defineSchema({
   /** Posts authored by users (text + optional media + optional location/track tag). */
   posts: defineTable({
     authorId: v.string(),
+    seatAnnouncementId: v.optional(v.id("seatAnnouncements")),
     /** Posting on behalf of a team (or null = personal). */
     teamId: v.optional(v.id("teams")),
     content: v.string(),
     /** Optional structured tags surfaced in the feed. */
     trackId: v.optional(v.id("tracks")),
     vehicleId: v.optional(v.id("vehicles")),
+    coachProfileId: v.optional(v.id("coachProfiles")),
+    eventId: v.optional(v.id("teamEvents")),
     /** R2 keys for attached media. */
     mediaR2Keys: v.optional(v.array(v.string())),
     mediaType: v.optional(v.union(v.literal("image"), v.literal("video"), v.literal("mixed"))),
@@ -1385,6 +1433,15 @@ export default defineSchema({
     .index("by_invoice_request", ["invoiceId", "requestId"])
     .index("by_invoice_state", ["invoiceId", "state"]),
 
+  invoiceDraftRequests: defineTable({
+    senderId: v.string(),
+    requestKey: v.string(),
+    requestFingerprint: v.string(),
+    invoiceFingerprint: v.string(),
+    invoiceId: v.id("invoices"),
+    createdAt: v.number(),
+  }).index("by_sender_request", ["senderId", "requestKey"]),
+
   invoices: defineTable({
     senderId: v.string(),
     recipientId: v.string(),
@@ -1426,6 +1483,16 @@ export default defineSchema({
         id: v.string(),
       })
     ),
+    /** Canonical immutable booking identity; these invoices are extras only. */
+    bookingLink: v.optional(
+      v.object({
+        type: v.union(v.literal("rental"), v.literal("coaching")),
+        id: v.string(),
+        purpose: v.literal("additional"),
+      })
+    ),
+    bookingKey: v.optional(v.string()),
+    bookingChargeFingerprint: v.optional(v.string()),
     /** Optional document attached for e-sign (Phase 1d). */
     documentId: v.optional(v.id("documents")),
     /** Vehicle whose owner-defined damage deposit applies when paying by ACH/debit. */
@@ -1491,6 +1558,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_sender", ["senderId"])
+    .index("by_booking", ["bookingKey"])
+    .index("by_sender_related", ["senderId", "relatedEntity.type", "relatedEntity.id"])
     .index("by_recipient", ["recipientId"])
     .index("by_status", ["status"])
     .index("by_sender_status", ["senderId", "status"])

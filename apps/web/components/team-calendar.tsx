@@ -24,10 +24,11 @@ import {
 import { Textarea } from "@workspace/ui/components/textarea"
 import { useMutation, useQuery } from "convex/react"
 import { Calendar, MapPin, Plus } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
+import { formatDateForDisplay, parseLocalDate } from "@/lib/date-utils"
 
 interface TeamCalendarProps {
   teamId: Id<"teams">
@@ -55,6 +56,29 @@ export function TeamCalendar({ teamId, isOwner }: TeamCalendarProps) {
     location: "",
     type: "race" as "race" | "practice" | "meeting" | "social" | "other",
   })
+  const handledAnchor = useRef<string | null>(null)
+
+  useEffect(() => {
+    const focusLinkedEvent = () => {
+      // Match only events returned for this team. The fragment never triggers a lookup.
+      const event = events?.find((item) => window.location.hash === `#event-${item._id}`)
+      if (!event) {
+        handledAnchor.current = null
+        return
+      }
+      const anchorKey = `${teamId}:${window.location.hash}`
+      if (handledAnchor.current === anchorKey) return
+      const row = document.getElementById(`event-${event._id}`)
+      if (!row) return
+      row.focus({ preventScroll: true })
+      row.scrollIntoView?.({ block: "center" })
+      handledAnchor.current = anchorKey
+    }
+
+    focusLinkedEvent()
+    window.addEventListener("hashchange", focusLinkedEvent)
+    return () => window.removeEventListener("hashchange", focusLinkedEvent)
+  }, [events, teamId])
 
   const handleRsvp = async (eventId: Id<"teamEvents">, status: "going" | "not_going") => {
     try {
@@ -105,7 +129,9 @@ export function TeamCalendar({ teamId, isOwner }: TeamCalendarProps) {
 
   // Sort events by date, upcoming first
   const sortedEvents = [...events].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    (a, b) =>
+      (parseLocalDate(a.date)?.getTime() ?? Number.POSITIVE_INFINITY) -
+      (parseLocalDate(b.date)?.getTime() ?? Number.POSITIVE_INFINITY)
   )
 
   return (
@@ -218,17 +244,21 @@ export function TeamCalendar({ teamId, isOwner }: TeamCalendarProps) {
         ) : (
           <div className="space-y-3">
             {sortedEvents.map((event) => {
-              const eventDate = new Date(event.date)
-              eventDate.setHours(0, 0, 0, 0)
-              const isPast = eventDate < today
+              const eventDate = parseLocalDate(event.date)
+              const isPast = eventDate !== null && eventDate < today
 
               return (
-                <div
-                  className={isPast ? "rounded-lg border p-4 opacity-60" : "rounded-lg border p-4"}
+                <article
+                  aria-labelledby={`event-${event._id}-title`}
+                  className={`scroll-mt-24 rounded-lg border p-4 target:ring-2 target:ring-primary/50 focus:outline-none ${isPast ? "opacity-60" : ""}`}
+                  id={`event-${event._id}`}
                   key={event._id}
+                  tabIndex={-1}
                 >
                   <div className="mb-2 flex items-center gap-2">
-                    <h4 className="font-semibold">{event.title}</h4>
+                    <h4 className="font-semibold" id={`event-${event._id}-title`}>
+                      {event.title}
+                    </h4>
                     <Badge variant="secondary">{EVENT_TYPE_LABELS[event.type] || event.type}</Badge>
                     {isPast && (
                       <Badge className="text-muted-foreground text-xs" variant="outline">
@@ -243,7 +273,11 @@ export function TeamCalendar({ teamId, isOwner }: TeamCalendarProps) {
                     <div className="flex items-center gap-2">
                       <Calendar className="size-4" />
                       <span>
-                        {new Date(event.date).toLocaleDateString()}
+                        {formatDateForDisplay(event.date, {
+                          month: "numeric",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
                         {event.time && ` at ${event.time}`}
                       </span>
                     </div>
@@ -272,7 +306,7 @@ export function TeamCalendar({ teamId, isOwner }: TeamCalendarProps) {
                       </Button>
                     </div>
                   )}
-                </div>
+                </article>
               )
             })}
           </div>

@@ -31,7 +31,7 @@ export function useAccountAuth(): AccountAuthState {
     isLoading,
     isSignedIn: !!(isSignedIn && user),
     isReady,
-    accountKey: JSON.stringify([auth.userId, auth.sessionId]),
+    accountKey: JSON.stringify([auth.userId, auth.sessionId, auth.orgId, auth.orgRole]),
   }
 }
 

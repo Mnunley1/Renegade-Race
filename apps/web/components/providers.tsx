@@ -20,7 +20,7 @@ const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL)
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const { hasConsented, isLoading } = useCookieConsent()
-  const { userId, sessionId } = useAuth()
+  const { userId, sessionId, orgId, orgRole } = useAuth()
 
   // Load Sentry conditionally based on consent
   useEffect(() => {
@@ -33,7 +33,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ErrorBoundary>
       <ConvexProviderWithClerk
         client={convex}
-        key={JSON.stringify([userId, sessionId])}
+        key={JSON.stringify([userId, sessionId, orgId, orgRole])}
         useAuth={useAuth}
       >
         <NextThemesProvider

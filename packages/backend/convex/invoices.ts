@@ -15,6 +15,25 @@ import {
 import { assertAccountsAvailable } from "./accountDeletionGuards"
 import { withAccountOperation } from "./accountOperations"
 import {
+  assertBookingInvoiceReady,
+  bookingContextForInvoice,
+  bookingInvoiceEligibilityError,
+  bookingLinkValidator,
+  bookingSourceForSender,
+  bookingTypeValidator,
+  canonicalRelated,
+  chargeFingerprint,
+  draftFingerprint,
+  hasLegacyBookingReference,
+  invoiceBookingContext,
+  listBookingInvoiceOptions,
+  recordDraftRequest,
+  retryDraft,
+  reusableBookingInvoice,
+  validateLinkedMetadata,
+  validateRequestKey,
+} from "./bookingInvoices"
+import {
   getCustomInvoicePaidEmailTemplate,
   getCustomInvoiceSentEmailTemplate,
   getDepositRefundedEmailTemplate,
@@ -251,6 +270,8 @@ export const createDraft = mutation({
     discountAmount: v.optional(v.number()),
     paymentMethods: v.array(paymentMethodValidator),
     relatedEntity: relatedEntityValidator,
+    bookingLink: v.optional(bookingLinkValidator),
+    clientRequestKey: v.optional(v.string()),
     depositVehicleId: v.optional(v.id("vehicles")),
     dueDate: v.optional(v.string()),
     notes: v.optional(v.string()),
@@ -292,6 +313,44 @@ export const createDraft = mutation({
       taxAmount: args.taxAmount,
       discountAmount: args.discountAmount,
     })
+    validateLinkedMetadata(args)
+    validateRequestKey(args.clientRequestKey, !!args.bookingLink)
+    const relatedEntity = args.bookingLink ? canonicalRelated(args.bookingLink) : args.relatedEntity
+    const normalizedPayload = { ...args, relatedEntity, lineItems }
+    const requestFingerprint = args.clientRequestKey
+      ? await draftFingerprint(normalizedPayload)
+      : undefined
+    if (args.clientRequestKey && requestFingerprint) {
+      const retry = await retryDraft(
+        ctx,
+        identity.subject,
+        args.clientRequestKey,
+        requestFingerprint
+      )
+      if (retry) return retry
+    }
+    const booking = args.bookingLink
+      ? await bookingSourceForSender(ctx, args.bookingLink, identity.subject, args.recipientId)
+      : null
+    const bookingChargeFingerprint = args.bookingLink
+      ? await chargeFingerprint(args.bookingLink, {
+          lineItems,
+          taxAmount: args.taxAmount,
+          discountAmount: args.discountAmount,
+        })
+      : undefined
+    if (booking && bookingChargeFingerprint) {
+      const existing = await reusableBookingInvoice(ctx, booking, bookingChargeFingerprint)
+      if (existing) {
+        if (args.clientRequestKey && requestFingerprint)
+          await recordDraftRequest(
+            ctx,
+            { senderId: identity.subject, requestKey: args.clientRequestKey, requestFingerprint },
+            existing
+          )
+        return existing._id
+      }
+    }
     const now = Date.now()
     await assertAccountsAvailable(ctx, identity.subject, args.recipientId)
     const invoiceId = await ctx.db.insert("invoices", {
@@ -307,7 +366,10 @@ export const createDraft = mutation({
       total,
       currency: "usd",
       paymentMethods: args.paymentMethods,
-      relatedEntity: args.relatedEntity,
+      relatedEntity,
+      bookingLink: args.bookingLink,
+      bookingKey: booking?.key,
+      bookingChargeFingerprint,
       depositVehicleId: args.depositVehicleId,
       status: "draft",
       dueDate: args.dueDate,
@@ -324,6 +386,15 @@ export const createDraft = mutation({
       newState: { total, recipientId: args.recipientId },
     })
 
+    if (args.clientRequestKey && requestFingerprint) {
+      const created = await ctx.db.get(invoiceId)
+      if (!created) throw new Error("Invoice could not be read after creation")
+      await recordDraftRequest(
+        ctx,
+        { senderId: identity.subject, requestKey: args.clientRequestKey, requestFingerprint },
+        created
+      )
+    }
     return invoiceId
   },
 })
@@ -338,6 +409,7 @@ export const updateDraft = mutation({
     discountAmount: v.optional(v.number()),
     paymentMethods: v.array(paymentMethodValidator),
     relatedEntity: relatedEntityValidator,
+    bookingLink: v.optional(bookingLinkValidator),
     depositVehicleId: v.optional(v.id("vehicles")),
     dueDate: v.optional(v.string()),
     notes: v.optional(v.string()),
@@ -374,6 +446,45 @@ export const updateDraft = mutation({
       discountAmount: args.discountAmount,
     })
 
+    if (
+      args.bookingLink &&
+      (!invoice.bookingLink ||
+        args.bookingLink.type !== invoice.bookingLink.type ||
+        args.bookingLink.id !== invoice.bookingLink.id ||
+        args.bookingLink.purpose !== invoice.bookingLink.purpose)
+    )
+      throwError(ErrorCode.INVALID_INPUT, "Invoice booking connection cannot be changed")
+    if (hasLegacyBookingReference(invoice))
+      throwError(
+        ErrorCode.INVALID_STATUS,
+        "This legacy booking-related invoice needs review before editing"
+      )
+    const bookingLink = invoice.bookingLink
+    const relatedEntity = bookingLink ? canonicalRelated(bookingLink) : args.relatedEntity
+    validateLinkedMetadata({
+      bookingLink,
+      relatedEntity: args.relatedEntity,
+      senderTeamId: invoice.senderTeamId,
+      depositVehicleId: args.depositVehicleId,
+    })
+    const booking = bookingLink
+      ? await bookingSourceForSender(ctx, bookingLink, invoice.senderId, invoice.recipientId)
+      : null
+    if (booking && invoice.bookingKey !== booking.key)
+      throwError(ErrorCode.INVALID_STATUS, "Invoice booking connection needs review")
+    const bookingChargeFingerprint = bookingLink
+      ? await chargeFingerprint(bookingLink, {
+          lineItems,
+          taxAmount: args.taxAmount,
+          discountAmount: args.discountAmount,
+        })
+      : undefined
+    if (
+      booking &&
+      bookingChargeFingerprint &&
+      (await reusableBookingInvoice(ctx, booking, bookingChargeFingerprint, invoice._id))
+    )
+      throwError(ErrorCode.CONFLICT, "This booking charge already has an invoice")
     await assertAccountsAvailable(ctx, identity.subject, invoice.senderId, invoice.recipientId)
     await ctx.db.patch(args.invoiceId, {
       title: args.title.trim(),
@@ -384,7 +495,8 @@ export const updateDraft = mutation({
       discountAmount: args.discountAmount,
       total,
       paymentMethods: args.paymentMethods,
-      relatedEntity: args.relatedEntity,
+      relatedEntity,
+      bookingChargeFingerprint,
       depositVehicleId: args.depositVehicleId,
       dueDate: args.dueDate,
       notes: args.notes,
@@ -410,10 +522,17 @@ export const send = mutation({
     if (invoice.senderId !== identity.subject) {
       throwError(ErrorCode.FORBIDDEN, "Not authorized to send this invoice")
     }
+    if (
+      ["sent", "viewed", "payment_pending", "processing", "paid", "overdue", "refunded"].includes(
+        invoice.status
+      )
+    )
+      return invoice._id
     if (invoice.status !== "draft") {
       throwError(ErrorCode.INVALID_STATUS, "Only draft invoices can be sent")
     }
 
+    await assertBookingInvoiceReady(ctx, invoice)
     await assertAccountsAvailable(ctx, identity.subject, invoice.senderId, invoice.recipientId)
     const [recipient, sender] = await Promise.all([
       ctx.db
@@ -493,6 +612,31 @@ function invoiceView(invoice: Doc<"invoices">) {
   return { ...visible, hasHostedInvoice: Boolean(invoice.stripeInvoiceId && stripeCheckoutUrl) }
 }
 
+export const listBookingOptions = query({
+  args: { search: v.optional(v.string()), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity()
+    return identity ? listBookingInvoiceOptions(ctx, identity.subject, args.search, args.limit) : []
+  },
+})
+export const getBookingContext = query({
+  args: { type: bookingTypeValidator, id: v.string() },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity) throwError(ErrorCode.AUTH_REQUIRED, "Not authenticated")
+    return invoiceBookingContext(ctx, args, identity.subject)
+  },
+})
+export const assertLinkedInvoicePayable = internalQuery({
+  args: { invoiceId: v.id("invoices") },
+  handler: async (ctx, args): Promise<null> => {
+    const invoice = await ctx.db.get(args.invoiceId)
+    if (!invoice) throwError(ErrorCode.NOT_FOUND, "Invoice not found")
+    await assertBookingInvoiceReady(ctx, invoice)
+    return null
+  },
+})
+
 export const getById = query({
   args: { invoiceId: v.id("invoices") },
   handler: async (ctx, args) => {
@@ -521,6 +665,8 @@ export const getById = query({
 
     return {
       ...invoiceView(invoice),
+      bookingContext: await bookingContextForInvoice(ctx, invoice, identity.subject),
+      bookingEligibilityError: await bookingInvoiceEligibilityError(ctx, invoice),
       sender: publicUserProfile(sender),
       recipient: publicUserProfile(recipient),
       // Invoice access preserves agreed deposit terms, not access to a retired listing.
@@ -601,6 +747,7 @@ export const claimStripePayment = internalMutation({
     const current = await ctx.db.get(invoiceId)
     if (!(current && ["sent", "viewed", "payment_pending"].includes(current.status)))
       throwError(ErrorCode.INVALID_STATUS, "Invoice is not payable")
+    await assertBookingInvoiceReady(ctx, current)
     await assertAccountsAvailable(ctx, current.senderId, current.recipientId)
     if (current.selectedPaymentMethod) {
       if (current.selectedPaymentMethod !== method)
@@ -773,6 +920,7 @@ async function hostedInvoiceUrl(ctx: ActionCtx, invoice: Doc<"invoices">): Promi
     if (!customer) throwError(ErrorCode.FORBIDDEN, "Invoice customer could not be verified")
     await retrieveOwnedCustomer(stripe, customer, invoice.recipientId)
   } else {
+    await ctx.runQuery(internal.invoices.assertLinkedInvoicePayable, { invoiceId: invoice._id })
     const destination = await verifyPayableInvoice(ctx, stripe, invoice, remote)
     await assertPayoutAccountNotRevoked(ctx, destination)
   }
@@ -824,6 +972,7 @@ export const choosePaymentMethod = action({
     if (invoice.selectedPaymentMethod && invoice.selectedPaymentMethod !== args.paymentMethod) {
       throwError(ErrorCode.INVALID_STATUS, "Payment method has already been selected")
     }
+    await ctx.runQuery(internal.invoices.assertLinkedInvoicePayable, { invoiceId: invoice._id })
     if (invoice.stripeInvoiceId && invoice.stripeCheckoutUrl)
       return { url: await hostedInvoiceUrl(ctx, invoice) }
 

@@ -2,10 +2,7 @@
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardDescription, CardHeader } from "@workspace/ui/components/card"
-import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
 import {
   Select,
   SelectContent,
@@ -13,25 +10,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { Textarea } from "@workspace/ui/components/textarea"
-import { useMutation, useQuery } from "convex/react"
-import { Loader2, Plus, Send, Trash2 } from "lucide-react"
+import { cn } from "@workspace/ui/lib/utils"
+import { useQuery } from "convex/react"
+import { ArrowUpRight, Loader2, Plus, Search, X } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
-import { toast } from "sonner"
 import { AccountAuthBoundary } from "@/components/account-auth-boundary"
+import { InvoiceCreateWorkspace } from "@/components/invoices/invoice-create-workspace"
 import { PageHeader, PageShell } from "@/components/page-layout"
-import { useAccountActivity } from "@/hooks/useAccountAuth"
-import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
-import { handleErrorWithContext } from "@/lib/error-handler"
-import { formatVehicleTitle } from "@/lib/vehicle-year"
+import { formatDateForDisplay } from "@/lib/date-utils"
 
-type LineItem = {
-  description: string
-  quantity: number
-  unitAmountDollars: string
-}
+type InvoiceDirection = "all" | "sent" | "received"
 
 const formatCurrency = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
@@ -39,107 +29,39 @@ const formatCurrency = (cents: number) =>
 const statusLabel = (status: string) => status.replace(/_/g, " ")
 
 function InvoicesContent({ user }: { user: { id: string } }) {
-  const isCurrentAccount = useAccountActivity()
   const [isCreating, setIsCreating] = useState(false)
+  const [direction, setDirection] = useState<InvoiceDirection>("all")
+  const [status, setStatus] = useState("all")
+  const [search, setSearch] = useState("")
   const invoices = useQuery(api.invoices.getMine, {})
-  const vehicles = useQuery(
-    api.vehicles.getByOwner,
-    isCreating && user?.id ? { ownerId: user.id } : "skip"
-  )
-  const [recipientSearch, setRecipientSearch] = useState("")
-  const recipients = useQuery(
-    api.users.searchForInvoiceRecipients,
-    isCreating
-      ? {
-          search: recipientSearch,
-          limit: 25,
-        }
-      : "skip"
-  )
-  const createDraft = useMutation(api.invoices.createDraft)
-  const sendInvoice = useMutation(api.invoices.send)
-
-  const [recipientId, setRecipientId] = useState("")
-  const [title, setTitle] = useState("")
-  const [description, setDescription] = useState("")
-  const [dueDate, setDueDate] = useState("")
-  const [depositVehicleId, setDepositVehicleId] = useState<string>("none")
-  const [allowCard, setAllowCard] = useState(true)
-  const [allowAch, setAllowAch] = useState(true)
-  const [lineItems, setLineItems] = useState<LineItem[]>([
-    { description: "", quantity: 1, unitAmountDollars: "" },
-  ])
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [draftToEdit, setDraftToEdit] = useState<string | null>(null)
 
-  const invoiceTotal = lineItems.reduce((total, item) => {
-    const unitAmount = Math.round(Number(item.unitAmountDollars || 0) * 100)
-    return total + unitAmount * Number(item.quantity || 0)
-  }, 0)
-
-  const resetForm = () => {
-    setRecipientId("")
-    setTitle("")
-    setDescription("")
-    setDueDate("")
-    setDepositVehicleId("none")
-    setAllowCard(true)
-    setAllowAch(true)
-    setLineItems([{ description: "", quantity: 1, unitAmountDollars: "" }])
-  }
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!(recipientId && title.trim())) {
-      toast.error("Choose a recipient and add a title")
-      return
-    }
-    const paymentMethods = [
-      ...(allowCard ? (["stripe_card"] as const) : []),
-      ...(allowAch ? (["stripe_ach"] as const) : []),
-    ]
-    if (paymentMethods.length === 0) {
-      toast.error("Enable at least one payment method")
-      return
-    }
-
-    const normalizedLineItems = lineItems.map((item) => {
-      const unitAmount = Math.round(Number(item.unitAmountDollars || 0) * 100)
-      return {
-        description: item.description.trim(),
-        quantity: Number(item.quantity || 0),
-        unitAmount,
-        amount: unitAmount * Number(item.quantity || 0),
-      }
-    })
-
-    setIsSubmitting(true)
-    try {
-      const invoiceId = await createDraft({
-        recipientId,
-        title,
-        description: description || undefined,
-        dueDate: dueDate || undefined,
-        lineItems: normalizedLineItems,
-        paymentMethods,
-        depositVehicleId:
-          depositVehicleId === "none" ? undefined : (depositVehicleId as Id<"vehicles">),
-      })
-      if (!isCurrentAccount()) return
-      await sendInvoice({ invoiceId })
-      if (!isCurrentAccount()) return
-      toast.success("Invoice sent")
-      resetForm()
-      setIsCreating(false)
-    } catch (error) {
-      if (!isCurrentAccount()) return
-      handleErrorWithContext(error, { action: "send invoice" })
-    } finally {
-      if (isCurrentAccount()) setIsSubmitting(false)
-    }
-  }
-
-  const updateLineItem = (index: number, patch: Partial<LineItem>) => {
-    setLineItems((items) => items.map((item, i) => (i === index ? { ...item, ...patch } : item)))
+  const listedInvoices = invoices?.filter((invoice) => {
+    if (direction === "sent" && invoice.senderId !== user.id) return false
+    if (direction === "received" && invoice.recipientId !== user.id) return false
+    if (status !== "all" && invoice.status !== status) return false
+    const query = search.trim().toLowerCase()
+    return (
+      !query ||
+      [invoice.title, invoice.description, invoice.dueDate].some((value) =>
+        value?.toLowerCase().includes(query)
+      )
+    )
+  })
+  const availableStatuses = [...new Set(invoices?.map((invoice) => invoice.status) ?? [])].sort()
+  const sentCount = invoices?.filter((invoice) => invoice.senderId === user.id).length ?? 0
+  const receivedCount = invoices?.filter((invoice) => invoice.recipientId === user.id).length ?? 0
+  const paymentPendingCount =
+    invoices?.filter((invoice) =>
+      ["sent", "viewed", "payment_pending", "overdue"].includes(invoice.status)
+    ).length ?? 0
+  const paidCount = invoices?.filter((invoice) => invoice.status === "paid").length ?? 0
+  const draftCount = invoices?.filter((invoice) => invoice.status === "draft").length ?? 0
+  const resetFilters = () => {
+    setDirection("all")
+    setStatus("all")
+    setSearch("")
   }
 
   return (
@@ -149,6 +71,7 @@ function InvoicesContent({ user }: { user: { id: string } }) {
           <Button
             aria-controls="invoice-create"
             aria-expanded={isCreating}
+            className="min-h-11"
             disabled={isSubmitting}
             onClick={() => setIsCreating((open) => !open)}
             type="button"
@@ -157,259 +80,210 @@ function InvoicesContent({ user }: { user: { id: string } }) {
             {isCreating ? "Close form" : "Create invoice"}
           </Button>
         }
-        description="Manage invoices you have sent or received."
+        description="Sent and received invoices, in one place."
         title="Invoices"
       />
       <div className="space-y-6">
-        {isCreating && (
-          <Card id="invoice-create">
-            <CardHeader>
-              <h2 className="font-semibold text-xl tracking-tight">Create invoice</h2>
-              <CardDescription>
-                The recipient chooses card or ACH before the Stripe invoice is finalized.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form aria-label="Create invoice" className="space-y-5" onSubmit={handleSubmit}>
-                <div className="space-y-2">
-                  <Label htmlFor="recipientSearch">Recipient</Label>
-                  <Input
-                    id="recipientSearch"
-                    onChange={(event) => setRecipientSearch(event.target.value)}
-                    placeholder="Search name or email"
-                    value={recipientSearch}
-                  />
-                  <Select onValueChange={setRecipientId} value={recipientId}>
-                    <SelectTrigger aria-label="Select recipient">
-                      <SelectValue placeholder="Select recipient" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(recipients || []).map((recipient) => (
-                        <SelectItem key={recipient.externalId} value={recipient.externalId}>
-                          {recipient.name} {recipient.email ? `(${recipient.email})` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+        <InvoiceCreateWorkspace
+          active={isCreating}
+          draftToEdit={draftToEdit}
+          onBusyChange={setIsSubmitting}
+          onDraftCleared={() => setDraftToEdit(null)}
+          onSent={() => setIsCreating(false)}
+          user={user}
+        />
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="title">Title</Label>
-                    <Input
-                      id="title"
-                      onChange={(event) => setTitle(event.target.value)}
-                      placeholder="Coaching package"
-                      value={title}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="dueDate">Due date</Label>
-                    <Input
-                      id="dueDate"
-                      onChange={(event) => setDueDate(event.target.value)}
-                      type="date"
-                      value={dueDate}
-                    />
-                  </div>
+        <section aria-labelledby="invoice-list-heading" className="space-y-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="font-semibold text-xl tracking-tight" id="invoice-list-heading">
+              Recent invoices
+            </h2>
+            {invoices !== undefined && (
+              <p className="text-muted-foreground text-sm">
+                {invoices.length} {invoices.length === 1 ? "invoice" : "invoices"}
+              </p>
+            )}
+          </div>
+          {invoices !== undefined && invoices.length > 0 && (
+            <>
+              <dl className="grid grid-cols-3 gap-4 border-b pb-5">
+                <div>
+                  <dt className="text-muted-foreground text-xs">Awaiting payment</dt>
+                  <dd className="mt-1 font-semibold text-2xl">{paymentPendingCount}</dd>
                 </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    onChange={(event) => setDescription(event.target.value)}
-                    placeholder="Optional notes for the recipient"
-                    value={description}
-                  />
+                <div>
+                  <dt className="text-muted-foreground text-xs">Paid</dt>
+                  <dd className="mt-1 font-semibold text-2xl">{paidCount}</dd>
                 </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label>Line items</Label>
-                    <Button
-                      onClick={() =>
-                        setLineItems((items) => [
-                          ...items,
-                          { description: "", quantity: 1, unitAmountDollars: "" },
-                        ])
-                      }
-                      size="sm"
+                <div>
+                  <dt className="text-muted-foreground text-xs">Drafts</dt>
+                  <dd className="mt-1 font-semibold text-2xl">{draftCount}</dd>
+                </div>
+              </dl>
+              <div className="space-y-4">
+                <fieldset className="flex gap-4 border-b sm:gap-6">
+                  <legend className="sr-only">Invoice direction</legend>
+                  {(
+                    [
+                      { value: "all", label: "All", count: invoices.length },
+                      { value: "sent", label: "Sent", count: sentCount },
+                      { value: "received", label: "Received", count: receivedCount },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      aria-pressed={direction === tab.value}
+                      className={cn(
+                        "min-h-12 border-transparent border-b-2 px-1 font-medium text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        direction === tab.value
+                          ? "border-primary text-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                      key={tab.value}
+                      onClick={() => setDirection(tab.value)}
                       type="button"
-                      variant="outline"
                     >
-                      <Plus className="mr-2 size-4" />
-                      Add item
-                    </Button>
-                  </div>
-                  {lineItems.map((item, index) => (
-                    <fieldset
-                      className="grid min-w-0 gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_90px_140px_auto]"
-                      key={index}
-                    >
-                      <legend className="px-1 font-medium text-sm">Line item {index + 1}</legend>
-                      <div className="min-w-0 space-y-2">
-                        <Label htmlFor={`item-description-${index}`}>Description</Label>
-                        <Input
-                          id={`item-description-${index}`}
-                          onChange={(event) =>
-                            updateLineItem(index, { description: event.target.value })
-                          }
-                          placeholder="Description"
-                          value={item.description}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor={`item-quantity-${index}`}>Quantity</Label>
-                        <Input
-                          id={`item-quantity-${index}`}
-                          min="1"
-                          onChange={(event) =>
-                            updateLineItem(index, { quantity: Number(event.target.value) })
-                          }
-                          type="number"
-                          value={item.quantity}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor={`item-amount-${index}`}>Unit price ($)</Label>
-                        <Input
-                          id={`item-amount-${index}`}
-                          min="0"
-                          onChange={(event) =>
-                            updateLineItem(index, { unitAmountDollars: event.target.value })
-                          }
-                          placeholder="Amount"
-                          step="0.01"
-                          type="number"
-                          value={item.unitAmountDollars}
-                        />
-                      </div>
+                      {tab.label} ({tab.count})
+                    </button>
+                  ))}
+                </fieldset>
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row">
+                  <div className="relative min-w-0 flex-1">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      aria-label="Search invoices"
+                      className="min-h-11 pr-11 pl-10"
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="Search invoices"
+                      value={search}
+                    />
+                    {search && (
                       <Button
-                        aria-label={`Remove line item ${index + 1}`}
-                        className="self-end"
-                        disabled={lineItems.length === 1}
-                        onClick={() =>
-                          setLineItems((items) =>
-                            items.filter((_, itemIndex) => itemIndex !== index)
-                          )
-                        }
+                        aria-label="Clear invoice search"
+                        className="absolute top-1/2 right-0 size-11 -translate-y-1/2"
+                        onClick={() => setSearch("")}
                         size="icon"
-                        type="button"
                         variant="ghost"
                       >
-                        <Trash2 className="size-4" />
+                        <X aria-hidden="true" className="size-4" />
                       </Button>
-                    </fieldset>
-                  ))}
-                  <p className="text-right font-semibold">Total: {formatCurrency(invoiceTotal)}</p>
-                </div>
-
-                <div className="space-y-3">
-                  <Label>Payment methods</Label>
-                  <div className="flex flex-wrap gap-4">
-                    <div className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={allowCard}
-                        id="allow-card"
-                        onCheckedChange={(checked) => setAllowCard(checked === true)}
-                      />
-                      <Label htmlFor="allow-card">Card</Label>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={allowAch}
-                        id="allow-ach"
-                        onCheckedChange={(checked) => setAllowAch(checked === true)}
-                      />
-                      <Label htmlFor="allow-ach">ACH Direct Debit</Label>
-                    </div>
+                    )}
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="deposit-vehicle">Vehicle deposit rule</Label>
-                  <Select onValueChange={setDepositVehicleId} value={depositVehicleId}>
-                    <SelectTrigger id="deposit-vehicle">
-                      <SelectValue placeholder="No vehicle deposit" />
+                  <Select onValueChange={setStatus} value={status}>
+                    <SelectTrigger aria-label="Invoice status" className="h-11 w-full sm:w-48">
+                      <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No damage deposit</SelectItem>
-                      {(vehicles || []).map((vehicle) => (
-                        <SelectItem key={vehicle._id} value={vehicle._id}>
-                          {formatVehicleTitle(vehicle)}
-                          {vehicle.damageDepositAmount
-                            ? ` (${formatCurrency(vehicle.damageDepositAmount)} deposit)`
-                            : " (no deposit set)"}
+                      <SelectItem value="all">All statuses</SelectItem>
+                      {availableStatuses.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {statusLabel(value)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-muted-foreground text-xs">
-                    Deposits are collected only when the recipient chooses ACH/debit.
-                  </p>
                 </div>
-
-                <Button disabled={isSubmitting} type="submit">
-                  {isSubmitting ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : (
-                    <Send className="mr-2 size-4" />
-                  )}
-                  Send invoice
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        )}
-
-        <Card>
-          <CardHeader>
-            <h2 className="font-semibold text-xl tracking-tight">Recent invoices</h2>
-            <CardDescription>Invoices you have sent or received.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {invoices === undefined ? (
-              <div
-                aria-label="Loading invoices"
-                className="flex items-center justify-center gap-2 py-10"
-                role="status"
-              >
-                <span>Loading invoices…</span>
-                <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
-            ) : invoices.length === 0 ? (
-              <p className="py-10 text-center text-muted-foreground text-sm">No invoices yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {invoices.map((invoice) => (
-                  <Link
-                    className="block rounded-lg"
-                    href={`/deals/invoices/${invoice._id}`}
-                    key={invoice._id}
-                  >
-                    <div className="rounded-lg border p-4 transition-colors hover:border-primary/50">
-                      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            </>
+          )}
+          {invoices === undefined ? (
+            <div
+              aria-label="Loading invoices"
+              className="flex items-center justify-center gap-2 py-10"
+              role="status"
+            >
+              <Loader2 aria-hidden="true" className="size-5 animate-spin text-muted-foreground" />
+              <span>Loading invoices…</span>
+            </div>
+          ) : invoices.length === 0 ? (
+            <div className="rounded-xl border border-dashed px-5 py-10">
+              <p className="font-medium">No invoices yet.</p>
+              <p className="mt-2 max-w-lg text-muted-foreground text-sm leading-relaxed">
+                Invoices you send or receive will appear here.
+              </p>
+            </div>
+          ) : listedInvoices?.length === 0 ? (
+            <div className="rounded-xl border border-dashed px-5 py-8">
+              <p className="font-medium">No matching invoices</p>
+              <p className="mt-2 text-muted-foreground text-sm">
+                Try another search or reset the filters.
+              </p>
+              <Button className="mt-4 min-h-11" onClick={resetFilters} size="sm" variant="outline">
+                Reset filters
+              </Button>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-xl border">
+              {listedInvoices?.map((invoice) => {
+                const directionLabel = invoice.senderId === user.id ? "Sent" : "Received"
+                const amount = formatCurrency(invoice.amountDue ?? invoice.total)
+                return (
+                  <div className="border-b last:border-b-0" key={invoice._id}>
+                    <Link
+                      aria-describedby={invoice.dueDate ? `invoice-due-${invoice._id}` : undefined}
+                      aria-label={`${invoice.title} ${directionLabel} ${statusLabel(invoice.status)} ${amount}`}
+                      className="group block min-w-0 p-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:p-5"
+                      href={`/deals/invoices/${invoice._id}`}
+                      key={invoice._id}
+                    >
+                      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
-                          <p className="break-words font-medium">{invoice.title}</p>
-                          <p className="text-muted-foreground text-sm">
-                            {invoice.senderId === user?.id ? "Sent" : "Received"}
-                          </p>
+                          <p className="break-words font-semibold text-base">{invoice.title}</p>
+                          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+                            <span>{directionLabel}</span>
+                            {invoice.dueDate && (
+                              <span id={`invoice-due-${invoice._id}`}>
+                                Due {formatDateForDisplay(invoice.dueDate)}
+                              </span>
+                            )}
+                            <Badge
+                              className="max-w-full whitespace-normal text-xs capitalize"
+                              variant="outline"
+                            >
+                              {statusLabel(invoice.status)}
+                            </Badge>
+                          </div>
                         </div>
-                        <Badge className="self-start" variant="outline">
-                          {statusLabel(invoice.status)}
-                        </Badge>
+                        <div className="flex shrink-0 items-end justify-between gap-4 sm:flex-col sm:items-end">
+                          <div className="min-w-0">
+                            <p
+                              aria-hidden="true"
+                              className="text-muted-foreground text-xs sm:text-right"
+                            >
+                              {invoice.status === "paid" ? "Recorded amount" : "Amount due"}
+                            </p>
+                            <p className="mt-1 font-semibold text-xl tracking-tight">{amount}</p>
+                          </div>
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="size-4 text-muted-foreground transition-colors group-hover:text-primary"
+                          />
+                        </div>
                       </div>
-                      <p className="mt-3 font-semibold">
-                        {formatCurrency(invoice.amountDue ?? invoice.total)}
-                      </p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    </Link>
+                    {invoice.status === "draft" && invoice.senderId === user.id && (
+                      <div className="px-4 pb-4 sm:px-5">
+                        <Button
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            setDraftToEdit(invoice._id)
+                            setIsCreating(true)
+                          }}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Edit draft
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </PageShell>
   )

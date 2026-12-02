@@ -557,6 +557,39 @@ http.route({
     }
 
     switch (event.type) {
+      case "organization.created":
+      case "organization.updated":
+        await ctx.runMutation(internal.teamOrganizations.recordOrganization, {
+          organizationId: event.data.id,
+          deleted: false,
+          providerUpdatedAt: event.data.updated_at,
+        })
+        break
+      case "organization.deleted":
+        if (!event.data.id) return new Response("Missing organization ID", { status: 400 })
+        await ctx.runMutation(internal.teamOrganizations.recordOrganization, {
+          organizationId: event.data.id,
+          deleted: true,
+          providerUpdatedAt: 0,
+        })
+        break
+      case "organizationMembership.created":
+      case "organizationMembership.updated":
+      case "organizationMembership.deleted":
+        await ctx.runMutation(internal.teamOrganizations.recordOrganization, {
+          organizationId: event.data.organization.id,
+          deleted: false,
+          providerUpdatedAt: event.data.organization.updated_at,
+        })
+        await ctx.runMutation(internal.teamOrganizations.recordMembership, {
+          organizationId: event.data.organization.id,
+          userId: event.data.public_user_data.user_id,
+          membershipId: event.data.id,
+          role: event.data.role,
+          active: event.type !== "organizationMembership.deleted",
+          providerUpdatedAt: event.data.updated_at,
+        })
+        break
       case "user.created": // intentional fallthrough
       case "user.updated":
         await ctx.runMutation(internal.users.upsertFromClerk, {

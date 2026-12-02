@@ -11,6 +11,8 @@ const mock = vi.hoisted(() => {
   return {
     userId: "account-a" as string | null,
     sessionId: "session-a" as string | null,
+    orgId: null as string | null,
+    orgRole: null as string | null,
     callbacks: [] as ((authenticated: boolean) => void)[],
     tokenFetchers: [] as ((args: { forceRefreshToken: boolean }) => Promise<string | null>)[],
     clients: 0,
@@ -31,8 +33,8 @@ vi.mock("@clerk/nextjs", () => ({
       sessionId: mock.sessionId,
       isLoaded: true,
       isSignedIn: !!userId,
-      orgId: null,
-      orgRole: null,
+      orgId: mock.orgId,
+      orgRole: mock.orgRole,
       getToken: () => {
         mock.getToken(userId)
         return Promise.resolve(`synthetic-token-${userId}`)
@@ -80,6 +82,8 @@ function AccountPage() {
 
 beforeEach(() => {
   mock.userId = "account-a"
+  mock.orgId = null
+  mock.orgRole = null
   mock.sessionId = "session-a"
   mock.callbacks = []
   mock.tokenFetchers = []
@@ -123,4 +127,30 @@ it("requires a new handshake for another session of the same user and hides data
   view.rerender(<AccountPage />)
   expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
   expect(screen.getByText("Please sign in")).toBeInTheDocument()
+})
+
+it("requires a fresh handshake on organization switches and role changes for the same personal account", async () => {
+  const view = render(<AccountPage />)
+  await act(async () => mock.callbacks.at(-1)?.(true))
+  const staleCallback = mock.callbacks.at(-1)!
+  mock.orgId = "org-team-a"
+  mock.orgRole = "org:member"
+  view.rerender(<AccountPage />)
+  expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
+  await act(async () => staleCallback(true))
+  expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
+  await act(async () => mock.callbacks.at(-1)?.(true))
+  expect(screen.getByText("Private data for account-a")).toBeInTheDocument()
+  mock.orgId = "org-team-b"
+  view.rerender(<AccountPage />)
+  expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
+  await act(async () => mock.callbacks.at(-1)?.(true))
+  mock.orgRole = "org:admin"
+  view.rerender(<AccountPage />)
+  expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
+  await act(async () => mock.callbacks.at(-1)?.(true))
+  mock.orgId = null
+  mock.orgRole = null
+  view.rerender(<AccountPage />)
+  expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
 })

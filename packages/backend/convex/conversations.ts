@@ -43,8 +43,21 @@ function seatConversationTeam(
   conversationType: string | undefined,
   team: Doc<"teams"> | null | any
 ) {
-  if (conversationType !== "seat") return team
+  if (conversationType !== "seat" && conversationType !== "grid") return team
   return toPublicTeamListing(team as Doc<"teams"> | null)
+}
+
+function publicGridDriver(profile: Doc<"driverProfiles"> | null) {
+  return profile
+    ? {
+        _id: profile._id,
+        userId: profile.userId,
+        headline: profile.headline,
+        experience: profile.experience,
+        location: profile.location,
+        isActive: profile.isActive,
+      }
+    : null
 }
 
 // Get conversations for a user (as renter or owner)
@@ -140,7 +153,10 @@ export const getByUser = query({
           renter: publicUserProfile(renter),
           owner: publicUserProfile(owner),
           team: seatConversationTeam(conversation.conversationType, team),
-          driverProfile,
+          driverProfile:
+            conversation.conversationType === "grid"
+              ? publicGridDriver(driverProfile)
+              : driverProfile,
           coachProfile,
           reservation,
           seatBooking,
@@ -266,7 +282,8 @@ export const getById = query({
       renter: publicUserProfile(renter),
       owner: publicUserProfile(owner),
       team: seatConversationTeam(conversation.conversationType, team),
-      driverProfile,
+      driverProfile:
+        conversation.conversationType === "grid" ? publicGridDriver(driverProfile) : driverProfile,
       coachProfile,
       reservation,
       seatBooking,
