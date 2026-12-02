@@ -2227,6 +2227,22 @@ export default defineSchema({
     balancePaymentStatus: v.optional(
       v.union(v.literal("pending"), v.literal("paid"), v.literal("failed"), v.literal("refunded"))
     ),
+    seatRefundStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("partial"),
+        v.literal("refunded"),
+        v.literal("review")
+      )
+    ),
+    seatRefundedCents: v.optional(v.number()),
+    seatDepositRefundEntitlementCents: v.optional(v.number()),
+    seatBalanceRefundEntitlementCents: v.optional(v.number()),
+    seatDepositRefundedCents: v.optional(v.number()),
+    seatBalanceRefundedCents: v.optional(v.number()),
+    seatRefundPlanRecordedAt: v.optional(v.number()),
+    seatDepositRefundPlanPaymentIntentId: v.optional(v.string()),
+    seatBalanceRefundPlanPaymentIntentId: v.optional(v.string()),
     stripeDepositCheckoutSessionId: v.optional(v.string()),
     stripeDepositPaymentIntentId: v.optional(v.string()),
     stripeBalanceCheckoutSessionId: v.optional(v.string()),
@@ -2248,6 +2264,98 @@ export default defineSchema({
     .index("by_stripe_deposit_payment_intent", ["stripeDepositPaymentIntentId"])
     .index("by_stripe_balance_checkout_session", ["stripeBalanceCheckoutSessionId"])
     .index("by_stripe_balance_payment_intent", ["stripeBalancePaymentIntentId"]),
+
+  // Refund facts are separate from reservation state and persistent payout holds.
+  seatRefundAttempts: defineTable({
+    bookingId: v.id("seatBookings"),
+    teamId: v.id("teams"),
+    sellerId: v.string(),
+    driverId: v.string(),
+    phase: v.union(v.literal("deposit"), v.literal("balance")),
+    source: v.union(v.literal("application"), v.literal("external")),
+    requestKey: v.string(),
+    idempotencyKey: v.string(),
+    paymentIntentId: v.string(),
+    chargeId: v.string(),
+    destinationAccountId: v.string(),
+    capturedAmountCents: v.number(),
+    currency: v.string(),
+    entitlementCents: v.number(),
+    requestedAmountCents: v.number(),
+    settledAmountCents: v.number(),
+    reason: v.string(),
+    status: v.union(
+      v.literal("requested"),
+      v.literal("pending"),
+      v.literal("succeeded"),
+      v.literal("failed"),
+      v.literal("canceled"),
+      v.literal("review")
+    ),
+    refundId: v.optional(v.string()),
+    observation: v.optional(refundObservation),
+    syncVersion: v.number(),
+    observationVersion: v.number(),
+    providerError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_booking", ["bookingId"])
+    .index("by_payment_intent", ["paymentIntentId"])
+    .index("by_refund", ["refundId"])
+    .index("by_request_key", ["requestKey"])
+    .index("by_status", ["status"])
+    .index("by_seller", ["sellerId"])
+    .index("by_driver", ["driverId"]),
+
+  seatSettlementReviews: defineTable({
+    attemptId: v.optional(v.id("seatRefundAttempts")),
+    bookingId: v.id("seatBookings"),
+    teamId: v.id("teams"),
+    sellerId: v.string(),
+    driverId: v.string(),
+    phase: v.union(v.literal("deposit"), v.literal("balance")),
+    status: v.union(v.literal("held"), v.literal("resolved")),
+    paymentIntentId: v.string(),
+    refundStatus: v.string(),
+    reason: v.string(),
+    revision: v.number(),
+    evidenceRefundVersion: v.optional(v.number()),
+    evidence: v.optional(settlementEvidence),
+    preparationEvidence: v.optional(
+      v.object({
+        observedAt: v.number(),
+        chargeId: v.string(),
+        paymentIntentId: v.string(),
+        destinationAccountId: v.string(),
+        capturedAmountCents: v.number(),
+        currency: v.string(),
+        refundIds: v.array(v.string()),
+        bindingVerified: v.boolean(),
+      })
+    ),
+    evidenceRef: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    resolvedBy: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_attempt", ["attemptId"])
+    .index("by_booking", ["bookingId"])
+    .index("by_status", ["status"])
+    .index("by_seller", ["sellerId"])
+    .index("by_driver", ["driverId"]),
+
+  seatRefundObservations: defineTable({
+    attemptId: v.id("seatRefundAttempts"),
+    bookingId: v.id("seatBookings"),
+    version: v.number(),
+    observation: refundObservation,
+    observedAt: v.number(),
+  })
+    .index("by_attempt", ["attemptId"])
+    .index("by_booking", ["bookingId"]),
 
   // Imported timing results. Separate from seat-calendar `raceEvents`.
   timingSessions: defineTable({
