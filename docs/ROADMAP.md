@@ -1,102 +1,71 @@
 # Renegade Race Rentals — Current Roadmap
 
-_Last updated: December 1, 2026_
+_Last updated: December 2, 2026_
 
-## Approved direction
+## Current direction
 
-**Stabilize and verify the existing marketplace first. Defer paid endurance-seat
-expansion and validate demand before funding another implementation milestone.**
-This is the REN-14 decision approved on November 21, 2026. Product and release
-owner: **Malcolm**. The named lead for any future pilot's day-to-day operations is
-**TBD**; a pilot is not approved by this decision.
+The owner has authorized defining paid-seat v1 scope and its implementation queue
+(REN-79), followed by financial-role, transaction-rule and agreement planning
+(REN-80). This revisits REN-14's November 21 deferral; that historical decision
+remains Done. This planning authorization is not production or pilot approval.
 
-The approved navigation is **Rentals, Coaching, Paddock, The Grid**, with signed-in
-tools in the user menu and contextual profile access. On December 1 the owner
-approved restoring The Grid network and adding unpaid, event-specific seat
-announcements and driver inquiries. This is separate from deferred paid seat
-bookings: inquiries reserve no capacity, create no booking and collect no payment.
-See [The Grid](the-grid.md) and REN-77 for implementation and rollout boundaries.
-The restored flow is locally implemented; matching backend/frontend staging
-rollout is a separate verification step. Retain the red-and-white racing identity. The May roadmap preserved below is historical exploration, not a list
-of approved commitments or an accurate statement of what is currently live.
+The Grid remains discovery, unpaid announcements and private inquiries until
+separate paid-seat integration is implemented and verified. Inquiry counts are
+not inventory promises. Complete REN-77's staging/browser acceptance and integrate
+REN-78's mobile/accessibility fixes before combined paid-seat acceptance. Consult
+Linear for current status; this roadmap does not claim a deployed revision.
 
-## Next milestone — Existing marketplace release readiness
+Keep Rentals, Coaching, Paddock and The Grid navigation, with signed-in tools in
+the user menu and the red-and-white racing identity. No new Deals/People tabs.
 
-Complete acceptance and release review for the existing rental, coaching,
-invoice, messaging and Paddock flows before expanding paid-seat work. Use
-[the release workflow](releases.md) and the acceptance evidence in Linear as the
-source of truth for tested revisions and remaining conditions.
+## Paid-seat v1 scope and sequence
 
-- Review the combined staging acceptance recorded in REN-7, including repaired
-  invoice authentication, author links, post discussions and paid-balance display.
-- Resolve or explicitly retain separately owned holds, data-confirmation work and
-  operational limitations; do not infer that a passing suite clears them.
-- Record the proposed release scope, frontend/backend compatibility, required
-  checks and rollback constraints before a production decision.
-- Keep current production builds in place until a separately approved release.
-  This roadmap change authorizes no deployment, migration or customer-data change.
+One driver buys one seat for one car/event, USD, with a team-approved immutable
+offer, signatures from both parties and full card payment. Deposits/installments,
+resale, organization wallets, split recipients and advanced matching are deferred.
+Existing seat records, payments and support history remain intact.
 
-Completion means an evidence-backed release decision for the existing marketplace;
-it does not promise a release date or automatic production approval.
+The [paid-seat policy draft](paid-seat-v1-policy.md) specifies financial roles,
+timing, cancellation defaults, agreement requirements and outstanding approvals.
+The owner approved its roles and commercial rules on December 2. REN-80
+authorization implementation/testing is authorized in staging only; final agreement
+wording/provider and a production rollout still need separate approval.
 
-## Following milestone — Paid-seat demand discovery
+| Order | Issue | Deliverable |
+| --- | --- | --- |
+| 1 | REN-80 | Approved authority/policy model and tested server enforcement. |
+| 1, independent technical work | REN-85 | Durable seat refunds, reconciliation and settlement review. |
+| 2 | REN-81 | Grid recruitment/inquiries to versioned paid offers. |
+| 3 | REN-82 and REN-83 | Race-safe inventory/deadlines and booking-linked signatures. |
+| 4 | REN-84 | Full-payment Checkout, attempt recovery and trusted confirmation. |
+| 5 | REN-86 | Driver/team/operator booking workspace. |
+| 6 | REN-87 | End-to-end staging evidence and an approval-ready rollout plan. |
 
-Paid endurance seats remain **deferred**. Gather evidence of demand without
-collecting money, accepting bookings, promising inventory or committing to a
-pilot. Capture the following with identified prospective participants:
+[PR #51](https://github.com/Mnunley1/Renegade-Race/pull/51) stays preserved/unmerged;
+reuse reviewed parts selectively. Existing backend tests do not establish end-to-end
+paid-seat readiness. No signing provider/dependency is selected by this roadmap.
 
-| Evidence | Required discovery record |
-| --- | --- |
-| Supply | Named teams, their decision-makers, intended events and dates, actual seat inventory, and delivery constraints. |
-| Demand | Named interested drivers, their target events, experience/eligibility needs and commitment level. |
-| Pricing | Proposed prices, inclusions, deposit/balance expectations, cancellation/refund terms and evidence of willingness to pay. Interest alone is not a sale. |
-| Operations | Proposed named pilot operations lead, support coverage, team/driver responsibilities and event failure contingencies. Lead remains TBD. |
-| Decision | Malcolm's documented go/no-go assessment against thresholds agreed before evaluating the results. |
+## Pilot and release gates
 
-Participant and commercial details belong in access-appropriate private records;
-record only a non-sensitive summary and decision in the public repository.
+Product/release approver: Malcolm. Day-to-day pilot operations lead, initial sellers,
+events, demand evidence, support coverage and success/stop criteria remain to be
+recorded and approved. Do not invent numeric demand thresholds, dates or budgets.
+Participant/commercial details belong in access-appropriate private records.
 
-### Demand decision gate
+Before a pilot, approve real seller/signatory identities, commercial rules,
+processing-cost allocation, final agreement/waiver wording, evidence/retention
+requirements and provider choice. Implement/test explicit authority, capacity,
+signing, payment/refund recovery, deletion protection and mobile/private access.
+REN-87 must record verified baselines, compatibility, required CI, sandbox/browser
+results, operator runbook, feature flags, stop gates and rollback constraints.
 
-Malcolm owns setting and approving these thresholds. **All numeric thresholds,
-validation dates and any pilot budget are TBD.** Do not substitute the historical
-May targets or invent new targets to justify proceeding.
+Production, provider settings and all payout holds stay unchanged. No live
+transactions or event resends. Production rollout requires separate owner approval
+through the [release workflow](releases.md); planning or staging evidence alone
+cannot release a hold, authorize a transaction or approve deployment.
 
-| Criterion | Go/no-go threshold |
-| --- | --- |
-| Confirmed team/event supply | TBD — owner approval required. |
-| Qualified driver demand and commitment | TBD — owner approval required. |
-| Accepted price/terms and viable economics | TBD — owner approval required. |
-| Named operations lead and support readiness | TBD — owner approval required. |
-| Acceptable delivery, cancellation and financial risk | TBD — owner approval required. |
-
-The outcome may be continued deferral, more discovery or a separately scoped
-pilot proposal. A future pilot requires its own explicit approval, named operating
-owner, scope, success/stop criteria and technical acceptance. It is not the next
-approved engineering build by default.
-
-## Existing seat code and preserved work
-
-REN-6 reconciled endurance-seat backend functionality into `dev` alongside the
-marketplace backend. Existing backend code and tests are not evidence that a
-complete paid-seat product or production rollout has been accepted. Frontend
-parity and full seat-flow acceptance remain separate work.
-
-[PR #51](https://github.com/Mnunley1/Renegade-Race/pull/51) remains preserved and
-unmerged. Do not merge it wholesale or discard it. Reassess any useful UI work
-against the current backend only if a later approved scope calls for it.
-
-Before any paid-seat pilot, separately verify authenticated payment/refund
-ownership, deposit and balance lifecycle reconciliation, failed/late/duplicate
-payment events, cancellation/refund outcomes and concurrent seat-capacity
-behavior. Record the known gaps and settlement evidence for the actual proposed
-flow. Existing rental or invoice payment proof does not certify seat payments.
-This decision does not change existing seat behavior, remove code or authorize
-financial actions.
-
-Mobile applications, e-signature services, race-data integrations, subscriptions
-and other expansion ideas below have no new authorization or delivery commitment
-under REN-14. Revisit them through separate product decisions.
+The historical May exploration below contains unverified targets, provider choices
+and architecture assumptions. It is context, not a current delivery commitment.
 
 ---
 

@@ -1,10 +1,17 @@
+import {
+  isSeatCapability,
+  requireSeatCapability,
+  requireSeatSeller,
+  requireSeatAccountAvailable,
+  requireSeatOperator,
+  isSeatOperator,
+} from "./seatAuthorization"
 import { reserveAccountOperation } from "./accountOperations"
 import { assertAccountsAvailable } from "./accountDeletionGuards"
 import { isEnduranceRaceEvent } from "./seatHelpers"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { internalMutation, type MutationCtx, mutation, query } from "./_generated/server"
-import { checkAdmin } from "./admin"
 import { ErrorCode, throwError } from "./errors"
 import {
   SEAT_DRIVER_FULL_REFUND_MIN_DAYS,
@@ -20,12 +27,11 @@ import {
   getActivePlatformFeePercentage,
   getOfferingInventory,
   holdsSeat,
-  isAdminIdentity,
-  isTeamManager,
+  isFinancialTeamManager,
   omitHostUserId,
   promoteOldestWaitlisted,
   requireIdentity,
-  requireTeamManager,
+  requireFinancialTeamManager,
   toHostDisplay,
   toPublicTeamListing,
 } from "./seatHelpers"
@@ -148,6 +154,7 @@ export const request = mutation({
     })
 
     const driverId = identity.subject
+    await requireSeatAccountAvailable(ctx, driverId)
     const offering = await ctx.db.get(args.offeringId)
     if (!offering) {
       throwError(ErrorCode.NOT_FOUND, "Seat offering not found")
@@ -156,6 +163,7 @@ export const request = mutation({
       throwError(ErrorCode.INVALID_STATUS, "This seat offering is no longer listed")
     }
 
+    await requireSeatSeller(ctx, offering.teamId, offering.hostUserId)
     const [teamCar, event, team] = await Promise.all([
       ctx.db.get(offering.teamCarId),
       ctx.db.get(offering.raceEventId),
@@ -318,12 +326,15 @@ export const approve = mutation({
   },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
+    await requireSeatAccountAvailable(ctx, identity.subject)
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) {
       throwError(ErrorCode.NOT_FOUND, "Seat booking not found")
     }
-    await requireTeamManager(ctx, booking.teamId, identity.subject)
+    await requireFinancialTeamManager(ctx, booking.teamId, identity.subject)
 
+    await requireSeatSeller(ctx, booking.teamId, booking.hostUserId)
+    await requireSeatAccountAvailable(ctx, booking.driverId)
     await assertAccountsAvailable(ctx, identity.subject, booking.driverId, booking.hostUserId)
     if (booking.status !== "pending" && booking.status !== "waitlisted") {
       throwError(ErrorCode.INVALID_STATUS, "Booking cannot be approved in current status")
@@ -387,11 +398,12 @@ export const decline = mutation({
   },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
+    await requireSeatAccountAvailable(ctx, identity.subject)
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) {
       throwError(ErrorCode.NOT_FOUND, "Seat booking not found")
     }
-    await requireTeamManager(ctx, booking.teamId, identity.subject)
+    await requireFinancialTeamManager(ctx, booking.teamId, identity.subject)
 
     if (
       booking.status !== "pending" &&
@@ -440,13 +452,14 @@ export const cancel = mutation({
   },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
+    await requireSeatAccountAvailable(ctx, identity.subject)
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) {
       throwError(ErrorCode.NOT_FOUND, "Seat booking not found")
     }
 
     const isDriver = booking.driverId === identity.subject
-    const isTeam = await isTeamManager(ctx, booking.teamId, identity.subject)
+    const isTeam = await isFinancialTeamManager(ctx, booking.teamId, identity.subject)
     if (!(isDriver || isTeam)) {
       throwError(ErrorCode.FORBIDDEN, "Not authorized to cancel this booking")
     }
@@ -511,7 +524,10 @@ export const cancel = mutation({
         `Seat cancelled at least ${SEAT_DRIVER_PARTIAL_REFUND_MIN_DAYS} and less than ` +
         `${SEAT_DRIVER_FULL_REFUND_MIN_DAYS} days before the race — ${refundPercentage}% refunded.`
       const reason = refundPercentage === 100 ? fullReason : partialReason
-      await reserveAccountOperation(ctx, `seat-cancellation-refund:${booking._id}`, [booking.driverId, booking.hostUserId])
+      await reserveAccountOperation(ctx, `seat-cancellation-refund:${booking._id}`, [
+        booking.driverId,
+        booking.hostUserId,
+      ])
       await ctx.scheduler.runAfter(0, internal.seatPayments.refundSeatBooking, {
         bookingId: args.bookingId,
         reason,
@@ -553,11 +569,12 @@ export const complete = mutation({
   args: { bookingId: v.id("seatBookings") },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
+    await requireSeatAccountAvailable(ctx, identity.subject)
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) {
       throwError(ErrorCode.NOT_FOUND, "Seat booking not found")
     }
-    await requireTeamManager(ctx, booking.teamId, identity.subject)
+    await requireFinancialTeamManager(ctx, booking.teamId, identity.subject)
     if (booking.status !== "confirmed") {
       throwError(ErrorCode.INVALID_STATUS, "Only confirmed seat bookings can be completed")
     }
@@ -684,16 +701,16 @@ async function enrichBooking(ctx: any, booking: any, viewer: "driver" | "team" |
   }
 }
 
-async function assertCanViewBooking(ctx: any, booking: any, userId: string, identity: any) {
-  if (isAdminIdentity(identity)) return
+async function assertCanViewBooking(ctx: any, booking: any, userId: string) {
+  if (await isSeatOperator(ctx)) return
   if (booking.driverId === userId || booking.hostUserId === userId) return
-  if (await isTeamManager(ctx, booking.teamId, userId)) return
+  if (await isSeatCapability(ctx, booking.teamId, userId, "view")) return
   throwError(ErrorCode.FORBIDDEN, "Not authorized to view this booking")
 }
 
 async function viewerForBooking(ctx: any, booking: any, identity: { subject: string }) {
-  if (isAdminIdentity(identity)) return "admin" as const
-  if (await isTeamManager(ctx, booking.teamId, identity.subject)) return "team" as const
+  if (await isSeatOperator(ctx)) return "admin" as const
+  if (await isSeatCapability(ctx, booking.teamId, identity.subject, "view")) return "team" as const
   return "driver" as const
 }
 
@@ -701,9 +718,10 @@ export const getById = query({
   args: { bookingId: v.id("seatBookings") },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
+    await requireSeatAccountAvailable(ctx, identity.subject)
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) return null
-    await assertCanViewBooking(ctx, booking, identity.subject, identity)
+    await assertCanViewBooking(ctx, booking, identity.subject)
     const viewer = await viewerForBooking(ctx, booking, identity)
     return await enrichBooking(ctx, booking, viewer)
   },
@@ -715,6 +733,7 @@ export const getByDriver = query({
   },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
+    await requireSeatAccountAvailable(ctx, identity.subject)
     let q = ctx.db
       .query("seatBookings")
       .withIndex("by_driver", (i) => i.eq("driverId", identity.subject))
@@ -731,7 +750,7 @@ export const getPendingForTeam = query({
   args: { teamId: v.id("teams") },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
-    await requireTeamManager(ctx, args.teamId, identity.subject)
+    await requireSeatCapability(ctx, args.teamId, identity.subject, "view")
     const bookings = await ctx.db
       .query("seatBookings")
       .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
@@ -751,7 +770,7 @@ export const getByTeam = query({
   },
   handler: async (ctx, args) => {
     const identity = await requireIdentity(ctx)
-    await requireTeamManager(ctx, args.teamId, identity.subject)
+    await requireSeatCapability(ctx, args.teamId, identity.subject, "view")
     const bookings = await ctx.db
       .query("seatBookings")
       .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
@@ -772,7 +791,7 @@ export const getWaitlistForOffering = query({
     if (!offering) {
       throwError(ErrorCode.NOT_FOUND, "Seat offering not found")
     }
-    await requireTeamManager(ctx, offering.teamId, identity.subject)
+    await requireSeatCapability(ctx, offering.teamId, identity.subject, "view")
     const waitlisted = await ctx.db
       .query("seatBookings")
       .withIndex("by_offering_status", (q) =>
@@ -792,7 +811,7 @@ export const getByOffering = query({
     if (!offering) {
       throwError(ErrorCode.NOT_FOUND, "Seat offering not found")
     }
-    await requireTeamManager(ctx, offering.teamId, identity.subject)
+    await requireSeatCapability(ctx, offering.teamId, identity.subject, "view")
     const bookings = await ctx.db
       .query("seatBookings")
       .withIndex("by_offering", (q) => q.eq("seatOfferingId", args.offeringId))
@@ -808,7 +827,7 @@ export const getForAdmin = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await checkAdmin(ctx)
+    await requireSeatOperator(ctx)
     const limit = args.limit ?? 100
     const status = args.status
     const bookings = status

@@ -157,33 +157,35 @@ beforeEach(() => {
 })
 
 async function seedUsers(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   options: { hostAccountId?: string | null; driverCustomerId?: string | null } = {}
 ) {
   const hostAccountId = options.hostAccountId === undefined ? "acct_host" : options.hostAccountId
   const driverCustomerId =
     options.driverCustomerId === undefined ? "cus_driver_a" : options.driverCustomerId
   await t.run(async (ctx) => {
-    await ctx.db.insert("users", {
-      externalId: OWNER,
-      name: "Alex Host",
-      ...(hostAccountId ? { stripeAccountId: hostAccountId } : {}),
-    })
-    await ctx.db.insert("users", {
-      externalId: DRIVER_A,
-      name: "Driver A",
-      email: "driver-a@example.com",
-      ...(driverCustomerId ? { stripeCustomerId: driverCustomerId } : {}),
-    })
-    await ctx.db.insert("users", {
-      externalId: DRIVER_B,
-      name: "Driver B",
-    })
+    for (const row of [
+      { externalId: OWNER, name: "Alex Host", stripeAccountId: hostAccountId || undefined },
+      {
+        externalId: DRIVER_A,
+        name: "Driver A",
+        email: "driver-a@example.com",
+        stripeCustomerId: driverCustomerId || undefined,
+      },
+      { externalId: DRIVER_B, name: "Driver B" },
+    ]) {
+      const existing = await ctx.db
+        .query("users")
+        .withIndex("by_external_id", (q) => q.eq("externalId", row.externalId))
+        .unique()
+      if (existing) await ctx.db.patch(existing._id, row)
+      else await ctx.db.insert("users", row)
+    }
   })
 }
 
-async function seedTeam(t: ReturnType<typeof convexTest>) {
-  return await t.run(async (ctx) =>
+async function seedTeam(t: ReturnType<typeof createTest>) {
+  const teamId = await t.run((ctx) =>
     ctx.db.insert("teams", {
       ownerId: OWNER,
       name: "Gridlock Racing",
@@ -192,15 +194,33 @@ async function seedTeam(t: ReturnType<typeof convexTest>) {
       specialties: ["Endurance"],
       availableSeats: 4,
       requirements: [],
-      contactInfo: { phone: "555-0199", email: "team@example.com" },
+      contactInfo: {},
       isActive: true,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     })
   )
+  const owner = await t.run((ctx) =>
+    ctx.db
+      .query("users")
+      .withIndex("by_external_id", (q) => q.eq("externalId", OWNER))
+      .unique()
+  )
+  if (owner?.stripeAccountId)
+    await t.mutation(internal.seatAuthorization.bootstrapSeller, {
+      teamId,
+      sellerId: OWNER,
+      stripeAccountId: owner.stripeAccountId,
+      operatorId: "fixture_operator",
+      evidenceRef: "Synthetic unit fixture ownership",
+      consentRef: "Synthetic unit fixture consent",
+      legalSellerName: "Fixture Seller",
+      verifiedStripeOwnerId: OWNER,
+    })
+  return teamId
 }
 
-async function seedCatalog(t: ReturnType<typeof convexTest>, teamId: Id<"teams">) {
+async function seedCatalog(t: ReturnType<typeof createTest>, teamId: Id<"teams">) {
   const asOwner = t.withIdentity({ subject: OWNER })
   const seriesId = await asOwner.mutation(api.raceSeries.create, {
     name: "World Racing League",
@@ -219,7 +239,7 @@ async function seedCatalog(t: ReturnType<typeof convexTest>, teamId: Id<"teams">
 }
 
 async function seedOffering(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   teamId: Id<"teams">,
   eventId: Id<"raceEvents">,
   options: { spotCount?: number; priceCents?: number; depositCents?: number } = {}
@@ -241,7 +261,7 @@ async function seedOffering(
 }
 
 async function seedApprovedBooking(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   options: { spotCount?: number; priceCents?: number; depositCents?: number } = {}
 ) {
   await seedUsers(t)
@@ -257,7 +277,7 @@ async function seedApprovedBooking(
 }
 
 async function insertActiveFee(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   settings: {
     platformFeePercentage: number
     minimumPlatformFee?: number
@@ -312,6 +332,37 @@ describe("seat checkout", () => {
         .withIdentity({ subject: DRIVER_A })
         .action(api.seatPayments.createDepositCheckoutSession, { bookingId })
     ).rejects.toThrow("revoked")
+    expect(checkoutSessionsCreate).not.toHaveBeenCalled()
+    expect(
+      (await t.run(({ db }) => db.get(bookingId)))?.stripeDepositCheckoutSessionId
+    ).toBeUndefined()
+  })
+
+  it("rechecks seller authorization after customer creation before creating Checkout", async () => {
+    const t = createTest()
+    const { bookingId } = await seedApprovedBooking(t)
+    await t.run(async ({ db }) => {
+      const driver = await db
+        .query("users")
+        .withIndex("by_external_id", (q) => q.eq("externalId", DRIVER_A))
+        .unique()
+      await db.patch(driver!._id, { stripeCustomerId: undefined })
+    })
+    customersCreate.mockImplementationOnce(async () => {
+      await t.run(async ({ db }) => {
+        const host = await db
+          .query("users")
+          .withIndex("by_external_id", (q) => q.eq("externalId", OWNER))
+          .unique()
+        await db.patch(host!._id, { isBanned: true })
+      })
+      return { id: "cus_created" }
+    })
+    await expect(
+      t
+        .withIdentity({ subject: DRIVER_A })
+        .action(api.seatPayments.createDepositCheckoutSession, { bookingId })
+    ).rejects.toThrow("unavailable")
     expect(checkoutSessionsCreate).not.toHaveBeenCalled()
     expect(
       (await t.run(({ db }) => db.get(bookingId)))?.stripeDepositCheckoutSessionId
@@ -718,7 +769,7 @@ describe("seat checkout gating", () => {
     })
     await expect(
       asDriver.action(api.seatPayments.createDepositCheckoutSession, { bookingId })
-    ).rejects.toThrow("hasn't finished setting up payouts")
+    ).rejects.toThrow("Paid-seat recipient changed")
 
     await t.run(async (ctx) => {
       const host = await ctx.db

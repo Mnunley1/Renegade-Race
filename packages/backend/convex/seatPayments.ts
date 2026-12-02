@@ -1,3 +1,5 @@
+import { assertAccountsAvailable } from "./accountDeletionGuards"
+import { requireSeatSeller } from "./seatAuthorization"
 import { v } from "convex/values"
 import Stripe from "stripe"
 import { internal } from "./_generated/api"
@@ -152,6 +154,23 @@ export const getBookingForPayment = internalQuery({
   },
 })
 
+export const assertCheckoutAuthority = internalQuery({
+  args: { bookingId: v.id("seatBookings"), driverId: v.string() },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get(args.bookingId)
+    if (!booking || booking.driverId !== args.driverId)
+      throwError(ErrorCode.FORBIDDEN, "Only the driver on this booking can pay")
+    const driver = await ctx.db
+      .query("users")
+      .withIndex("by_external_id", (q) => q.eq("externalId", args.driverId))
+      .unique()
+    if (!driver || driver.isBanned)
+      throwError(ErrorCode.FORBIDDEN, "Paid-seat driver is unavailable")
+    await assertAccountsAvailable(ctx, args.driverId, booking.hostUserId)
+    await requireSeatSeller(ctx, booking.teamId, booking.hostUserId)
+  },
+})
+
 async function loadPayableBooking(ctx: ActionCtx, bookingId: Id<"seatBookings">, driverId: string) {
   const booking = await ctx.runQuery(internal.seatPayments.getBookingForPayment, { bookingId })
   if (!booking) {
@@ -192,6 +211,10 @@ async function startCheckout(
   }
   await rateLimiter.limit(ctx, "processPayment", { key: identity.subject, throws: true })
 
+  await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+    bookingId,
+    driverId: identity.subject,
+  })
   const booking = await loadPayableBooking(ctx, bookingId, identity.subject)
   assertPhasePayable(booking, phase)
 
@@ -224,6 +247,10 @@ async function startCheckout(
         })
 
       const stripe = getStripe()
+      await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+        bookingId,
+        driverId: identity.subject,
+      })
       beforeProviderMutation()
       const customerId = await billingCustomerId(ctx, stripe, identity)
 
@@ -244,6 +271,10 @@ async function startCheckout(
       }
 
       await assertPayoutAccountNotRevoked(ctx, destination)
+      await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+        bookingId,
+        driverId: identity.subject,
+      })
       const session = await stripe.checkout.sessions.create(
         {
           customer: customerId,
@@ -300,6 +331,10 @@ async function startCheckout(
       })
 
       await assertPayoutAccountNotRevoked(ctx, destination)
+      await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+        bookingId,
+        driverId: identity.subject,
+      })
       return { sessionId: session.id, url: session.url }
     }
   )
@@ -329,6 +364,7 @@ export const recordCheckoutSession = internalMutation({
   handler: async (ctx, args) => {
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) return
+    await requireSeatSeller(ctx, booking.teamId, booking.hostUserId)
     const now = Date.now()
     if (args.phase === "deposit") {
       if (booking.status !== "approved")
