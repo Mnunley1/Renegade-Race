@@ -922,7 +922,7 @@ function VehiclesPageContent() {
       )}
 
       <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8">
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr] lg:gap-8">
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
           {/* Filters Sidebar - Desktop */}
           <aside className="hidden lg:block">
             <div className="sticky top-52">
@@ -937,7 +937,7 @@ function VehiclesPageContent() {
           </aside>
 
           {/* Results */}
-          <div className="w-full">
+          <div className="w-full min-w-0">
             <RecentlyViewed />
             <VehicleResultsGrid
               clearFilters={clearFilters}

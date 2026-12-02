@@ -79,9 +79,20 @@ it("preserves multi-image navigation and restores focus to the selected opening 
   const opener = screen.getByRole("button", { name: "View Test Car image 2 in full screen" })
   await user.click(opener)
   const dialog = screen.getByRole("dialog", { name: "Test Car photos" })
-  expect(within(dialog).getByText("2 / 3")).toBeInTheDocument()
+  expect(within(dialog).getByRole("status")).toHaveTextContent("2 / 3")
+  expect(within(dialog).getByRole("button", { name: "Go to image 2" })).toHaveAttribute(
+    "aria-current",
+    "true"
+  )
   await user.keyboard("{ArrowRight}")
-  expect(within(dialog).getByText("3 / 3")).toBeInTheDocument()
+  expect(within(dialog).getByRole("status")).toHaveTextContent("3 / 3")
+  expect(within(dialog).getByRole("button", { name: "Go to image 3" })).toHaveAttribute(
+    "aria-current",
+    "true"
+  )
+  expect(within(dialog).getByRole("button", { name: "Go to image 2" })).not.toHaveAttribute(
+    "aria-current"
+  )
   await user.click(within(dialog).getByRole("button", { name: "Next image" }))
   expect(within(dialog).getByText("1 / 3")).toBeInTheDocument()
   await user.keyboard("{Escape}")

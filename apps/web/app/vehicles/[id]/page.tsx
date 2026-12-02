@@ -6,7 +6,12 @@ import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { CancellationPolicy } from "@workspace/ui/components/cancellation-policy"
 import { Card, CardContent } from "@workspace/ui/components/card"
-import { Dialog, DialogContent } from "@workspace/ui/components/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 import { Separator } from "@workspace/ui/components/separator"
 import {
   Tooltip,
@@ -220,6 +225,7 @@ function VehicleDetailsPageContent() {
   const { isSignedIn, user } = useUser()
   const id = params.id as string
   const [showLoginDialog, setShowLoginDialog] = useState(false)
+  const loginOpener = useRef<HTMLButtonElement | null>(null)
   const [isCreatingConversation, setIsCreatingConversation] = useState(false)
   const [reviewSort, setReviewSort] = useState<"newest" | "highest" | "lowest">("newest")
   const hasTrackedView = useRef(false)
@@ -279,7 +285,8 @@ function VehicleDetailsPageContent() {
     return sorted
   }, [reviews, reviewSort])
 
-  const handleFavoriteClick = async () => {
+  const handleFavoriteClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    loginOpener.current = event.currentTarget
     if (!isSignedIn) {
       setShowLoginDialog(true)
       return
@@ -316,7 +323,8 @@ function VehicleDetailsPageContent() {
     router.push(`/sign-in?redirect_url=${encodeURIComponent(window.location.pathname)}`)
   }
 
-  const handleMessageHost = async () => {
+  const handleMessageHost = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    loginOpener.current = event.currentTarget
     if (!(isSignedIn && user?.id)) {
       setShowLoginDialog(true)
       return
@@ -538,7 +546,9 @@ function VehicleDetailsPageContent() {
         <div className="mb-4">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <h1 className="mb-2 font-bold text-3xl tracking-tight md:text-4xl">{vehicleTitle}</h1>
+              <h1 className="mb-2 break-words font-bold text-3xl tracking-tight md:text-4xl">
+                {vehicleTitle}
+              </h1>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div className="flex items-center gap-1.5 text-muted-foreground">
                   <MapPin className="size-4" />
@@ -1202,9 +1212,13 @@ function VehicleDetailsPageContent() {
         <Dialog onOpenChange={setShowLoginDialog} open={showLoginDialog}>
           <DialogContent
             className={cn(
-              "border-0 bg-white/95 p-0 shadow-2xl",
+              "max-h-[calc(100dvh-2rem)] overflow-y-auto border-0 bg-white/95 p-0 shadow-2xl",
               "backdrop-blur sm:max-w-md dark:bg-gray-900/95"
             )}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              loginOpener.current?.focus()
+            }}
           >
             <Card className="border-0 shadow-none">
               <CardContent className="p-8">
@@ -1213,10 +1227,12 @@ function VehicleDetailsPageContent() {
                     <Car className="size-8 text-[#EF1C25]" />
                     <span className="font-bold text-2xl text-foreground">Renegade Rentals</span>
                   </div>
-                  <h2 className="mb-2 font-bold text-2xl text-foreground">Sign In Required</h2>
-                  <p className="text-muted-foreground">
+                  <DialogTitle className="mb-2 font-bold text-2xl text-foreground">
+                    Sign In Required
+                  </DialogTitle>
+                  <DialogDescription className="text-muted-foreground">
                     Please sign in to save your favorite vehicles and access them anytime.
-                  </p>
+                  </DialogDescription>
                 </div>
 
                 <div className="space-y-3">

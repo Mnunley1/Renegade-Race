@@ -163,7 +163,7 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
         <Card className="h-[calc(100dvh-16rem)] max-h-[700px]">
           <CardHeader>
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>Conversations</CardTitle>
                 <div className="flex gap-2">
                   {isBulkMode ? (
@@ -194,11 +194,11 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
 
               {/* Bulk actions bar */}
               {isBulkMode && selectedConversations.length > 0 && (
-                <div className="flex items-center gap-2 rounded-lg bg-muted p-3">
+                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
                   <span className="text-muted-foreground text-sm">
                     {selectedConversations.length} selected
                   </span>
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <Button
                       disabled={isPerformingBulkAction}
                       onClick={() => handleBulkAction("mark_read")}
@@ -228,9 +228,14 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
               )}
 
               {/* Filter tabs */}
-              <div className="flex gap-4 border-border border-b">
+              <div
+                aria-label="Conversation filters"
+                className="flex gap-4 border-border border-b"
+                role="group"
+              >
                 {filterTabs.map((tab) => (
                   <button
+                    aria-pressed={filterTab === tab.value}
                     className={cn(
                       "pb-2 font-medium text-sm transition-colors",
                       filterTab === tab.value
@@ -249,11 +254,13 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
               <div className="relative">
                 <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
                 <Input
+                  aria-label="Search conversations"
                   className="pl-10"
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     setSearchQuery(e.target.value)
                   }
                   placeholder="Search conversations..."
+                  type="search"
                   value={searchQuery}
                 />
               </div>
@@ -421,13 +428,16 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                             unreadCount > 0 && "border-[#EF1C25] border-l-2 bg-[#EF1C25]/5"
                           )}
                         >
-                          <input
-                            checked={selectedConversations.includes(conversation._id)}
-                            className="h-4 w-4 flex-shrink-0 rounded border-border text-[#EF1C25] focus:ring-[#EF1C25]"
-                            onChange={() => handleBulkSelect(conversation._id)}
-                            type="checkbox"
-                          />
-                          <div className="flex-1">{conversationContent}</div>
+                          <label className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
+                            <input
+                              aria-label={`Select conversation with ${otherUser?.name || "Unknown User"}`}
+                              checked={selectedConversations.includes(conversation._id)}
+                              className="h-4 w-4 rounded border-border text-[#EF1C25] focus:ring-[#EF1C25]"
+                              onChange={() => handleBulkSelect(conversation._id)}
+                              type="checkbox"
+                            />
+                          </label>
+                          <div className="min-w-0 flex-1">{conversationContent}</div>
                         </div>
                       ) : (
                         <Link

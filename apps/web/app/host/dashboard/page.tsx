@@ -33,8 +33,8 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { AccountAuthBoundary } from "@/components/account-auth-boundary"
-import { PayoutRecoveryNotice } from "@/components/payout-recovery"
 import { HostOnboardingChecklist } from "@/components/host-onboarding-checklist"
+import { PayoutRecoveryNotice } from "@/components/payout-recovery"
 import Image from "@/components/public-image"
 import { api } from "@/lib/convex"
 import { handleError } from "@/lib/error-handler"
@@ -371,7 +371,7 @@ function HostDashboardContent() {
   return (
     <>
       <HostOnboardingChecklist onOpenChange={setShowChecklist} open={showChecklist} />
-      <div className="container mx-auto max-w-7xl px-4 py-6 sm:py-8">
+      <div className="container mx-auto min-w-0 max-w-7xl px-4 py-6 [overflow-wrap:anywhere] sm:py-8">
         {/* Header Section */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -380,12 +380,12 @@ function HostDashboardContent() {
               Welcome back, {user?.firstName || "Host"}.
             </p>
           </div>
-          <Link href="/host/vehicles/new">
-            <Button className="w-full sm:w-auto">
+          <Button asChild className="w-full sm:w-auto">
+            <Link href="/host/vehicles/new">
               <Plus className="mr-2 size-4" />
               List New Vehicle
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
 
         {platformFee?.isEarlyAdopter && (
@@ -436,49 +436,53 @@ function HostDashboardContent() {
 
         {/* Key Metrics - flat, uniform KPI cards */}
         <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Card>
-            <CardContent className="p-5">
+          <Card className="min-w-0">
+            <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">Pending</span>
                 <Clock className="size-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 font-bold text-3xl tracking-tight">{stats.pendingBookings}</div>
+              <div className="mt-2 font-bold text-2xl tracking-tight sm:text-3xl">
+                {stats.pendingBookings}
+              </div>
               <p className="mt-1 text-muted-foreground text-xs">Awaiting response</p>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="p-5">
+          <Card className="min-w-0">
+            <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">Rental subtotals</span>
                 <DollarSign className="size-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 font-bold text-3xl tracking-tight">
+              <div className="mt-2 font-bold text-2xl tracking-tight sm:text-3xl">
                 {formatRentalUsd(stats.totalEarnings)}
               </div>
               <p className="mt-1 text-muted-foreground text-xs">Confirmed bookings, before fees</p>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="p-5">
+          <Card className="min-w-0">
+            <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">Vehicles</span>
                 <Car className="size-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 font-bold text-3xl tracking-tight">{stats.totalVehicles}</div>
+              <div className="mt-2 font-bold text-2xl tracking-tight sm:text-3xl">
+                {stats.totalVehicles}
+              </div>
               <p className="mt-1 text-muted-foreground text-xs">{approvedVehicleCount} approved</p>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="p-5">
+          <Card className="min-w-0">
+            <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">Rating</span>
                 <Star className="size-4 text-muted-foreground" />
               </div>
               <div className="mt-2 flex items-baseline gap-1.5">
-                <div className="font-bold text-3xl tracking-tight">
+                <div className="font-bold text-2xl tracking-tight sm:text-3xl">
                   {stats.averageRating > 0 ? stats.averageRating.toFixed(1) : "—"}
                 </div>
                 {stats.averageRating > 0 && (
@@ -493,9 +497,9 @@ function HostDashboardContent() {
         </div>
 
         {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Left Column - Main Content */}
-          <div className="space-y-6 lg:col-span-2">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
             {/* Pending Bookings - the single "needs attention" zone */}
             {stats.pendingBookings > 0 && (
               <Card>
@@ -507,12 +511,12 @@ function HostDashboardContent() {
                       {stats.pendingBookings === 1 ? "request" : "requests"} awaiting your response
                     </CardDescription>
                   </div>
-                  <Link href="/host/reservations?status=pending">
-                    <Button size="sm" variant="ghost">
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href="/host/reservations?status=pending">
                       View all
                       <ArrowRight className="ml-2 size-4" />
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
@@ -530,8 +534,8 @@ function HostDashboardContent() {
 
                       return (
                         <Link href={`/host/reservations/${reservation._id}`} key={reservation._id}>
-                          <div className="flex items-center gap-4 rounded-lg p-2 transition-colors hover:bg-muted/50">
-                            <div className="relative flex h-24 w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                          <div className="flex flex-col gap-3 rounded-lg p-2 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-4">
+                            <div className="relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:aspect-auto sm:h-24 sm:w-36">
                               {primaryImageKey ? (
                                 <Image
                                   alt={vehicleName}
@@ -551,7 +555,7 @@ function HostDashboardContent() {
                                 {renterName} • {getTimeAgo(reservation.createdAt)}
                               </p>
                             </div>
-                            <div className="text-right">
+                            <div className="sm:text-right">
                               <p className="font-semibold text-sm">
                                 {formatRentalUsd(reservation.totalAmount || 0)}
                               </p>
@@ -570,12 +574,12 @@ function HostDashboardContent() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Your vehicles</CardTitle>
-                <Link href="/host/vehicles/list">
-                  <Button size="sm" variant="ghost">
+                <Button asChild size="sm" variant="ghost">
+                  <Link href="/host/vehicles/list">
                     View all
                     <ArrowRight className="ml-2 size-4" />
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </CardHeader>
               <CardContent>
                 {recentVehicles.length === 0 ? (
@@ -585,12 +589,12 @@ function HostDashboardContent() {
                     <p className="mb-6 text-muted-foreground text-sm">
                       List your first vehicle to start earning
                     </p>
-                    <Link href="/host/vehicles/new">
-                      <Button>
+                    <Button asChild>
+                      <Link href="/host/vehicles/new">
                         <Plus className="mr-2 size-4" />
                         List Your Vehicle
-                      </Button>
-                    </Link>
+                      </Link>
+                    </Button>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -608,8 +612,8 @@ function HostDashboardContent() {
                         earnings: number
                       }) => (
                         <Link href={`/host/vehicles/${vehicle.id}`} key={vehicle.id}>
-                          <div className="flex items-center gap-4 rounded-lg p-2 transition-colors hover:bg-muted/50">
-                            <div className="relative flex h-32 w-48 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                          <div className="flex flex-col gap-3 rounded-lg p-2 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-4">
+                            <div className="relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:aspect-auto sm:h-32 sm:w-48">
                               {vehicle.imageKey && vehicle.imageKey.trim() !== "" ? (
                                 <Image
                                   alt={vehicle.name}
@@ -624,7 +628,7 @@ function HostDashboardContent() {
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <p className="truncate font-semibold text-sm">
                                   {formatVehicleTitle(vehicle)}
                                 </p>
@@ -635,7 +639,7 @@ function HostDashboardContent() {
                                 booking{vehicle.bookings === 1 ? "" : "s"}
                               </p>
                             </div>
-                            <div className="text-right">
+                            <div className="sm:text-right">
                               <p className="font-semibold text-primary text-sm">
                                 {formatRentalUsd(vehicle.earnings)}
                               </p>
@@ -654,15 +658,15 @@ function HostDashboardContent() {
           </div>
 
           {/* Right Sidebar */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {/* Quick actions - lightweight nav */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Quick actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-1">
-                <Link className="block" href="/host/reservations">
-                  <Button className="w-full justify-start font-normal" variant="ghost">
+                <Button asChild className="w-full justify-start font-normal" variant="ghost">
+                  <Link href="/host/reservations">
                     <Calendar className="mr-3 size-4 text-muted-foreground" />
                     Reservations
                     <div className="ml-auto flex items-center gap-2">
@@ -670,20 +674,20 @@ function HostDashboardContent() {
                         <Badge variant="destructive">{stats.pendingBookings}</Badge>
                       )}
                     </div>
-                  </Button>
-                </Link>
-                <Link className="block" href="/host/vehicles/list">
-                  <Button className="w-full justify-start font-normal" variant="ghost">
+                  </Link>
+                </Button>
+                <Button asChild className="w-full justify-start font-normal" variant="ghost">
+                  <Link href="/host/vehicles/list">
                     <Car className="mr-3 size-4 text-muted-foreground" />
                     Manage vehicles
-                  </Button>
-                </Link>
-                <Link className="block" href="/messages">
-                  <Button className="w-full justify-start font-normal" variant="ghost">
+                  </Link>
+                </Button>
+                <Button asChild className="w-full justify-start font-normal" variant="ghost">
+                  <Link href="/messages">
                     <MessageSquare className="mr-3 size-4 text-muted-foreground" />
                     Messages
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
 

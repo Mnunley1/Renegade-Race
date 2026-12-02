@@ -64,7 +64,7 @@ export function VehicleResultsGrid({
   return (
     <div className="w-full">
       {/* Results Summary Bar */}
-      <div className="mb-6 flex items-center justify-between border-b pb-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <p className="text-muted-foreground text-sm sm:text-base" role="status">
           {isLoading ? (
             "Loading listings…"
