@@ -53,6 +53,19 @@ async function syncRefundEvent(
     }
     return
   }
+  const seatIntentId = stripeObjectId(refund.payment_intent)
+  if (
+    seatIntentId &&
+    (
+      await ctx.runAction(internal.seatRefundProvider.syncSeatRefunds, {
+        paymentIntentId: seatIntentId,
+        expectedChargeId: stripeObjectId(refund.charge),
+        requestedRefundId: refund.id,
+        eventLivemode: event.livemode,
+      })
+    ).routed
+  )
+    return
   if (event.type === "refund.created") return
   const intentId = stripeObjectId(refund.payment_intent)
   if (intentId) {
@@ -323,6 +336,17 @@ const stripeEventHandlers: StripeEventHandlers = {
     const charge = event.data.object
     const paymentIntentId = stripeObjectId(charge.payment_intent)
     const rental = rentalMetadata(charge.metadata)
+    if (
+      paymentIntentId &&
+      (
+        await ctx.runAction(internal.seatRefundProvider.syncSeatRefunds, {
+          paymentIntentId,
+          expectedChargeId: charge.id,
+          eventLivemode: event.livemode,
+        })
+      ).routed
+    )
+      return
     if (paymentIntentId && charge.amount_refunded > 0) {
       await ctx.runAction(internal.stripe.syncChargeRefunds, {
         stripePaymentIntentId: paymentIntentId,

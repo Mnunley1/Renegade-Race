@@ -50,6 +50,31 @@ export async function readSettlementEvidence(
   compensatingTransferIds: string[] = []
 ): Promise<SettlementEvidence> {
   const charge = await getRentalCharge(stripe, payment)
+  return readChargeSettlementEvidence(stripe, payment, charge, {
+    refundId,
+    compensatingTransferIds,
+  })
+}
+
+/** Shared destination-charge evidence reader. GET requests only; caller binds the charge. */
+export async function readChargeSettlementEvidence(
+  stripe: Stripe,
+  payment: {
+    _id: string
+    ownerId: string
+    currency: string
+    stripeAccountId?: string
+    stripeTransferId?: string
+    platformFee: number
+    processingFee?: number
+    ownerAmount: number
+  },
+  charge: Stripe.Charge,
+  {
+    refundId,
+    compensatingTransferIds = [],
+  }: { refundId: string; compensatingTransferIds?: string[] }
+): Promise<SettlementEvidence> {
   const refunds = refundObservations(await readRefunds(stripe, charge.id), charge)
   const refund = refunds.find((r) => r.refundId === refundId)
   if (!refund) throwError(ErrorCode.NOT_FOUND, "Refund is missing from the verified charge")

@@ -1,3 +1,4 @@
+import { hasOutstandingSeatRefunds, hasPlannedSeatRefundDue } from "./seatRefundLiability"
 import type { QueryCtx } from "./_generated/server"
 
 /** Financial history stays intact; only live obligations prevent provider deletion. */
@@ -119,6 +120,32 @@ export async function additionalDeletionBlockers(ctx: QueryCtx, subject: string)
     reasons.push(
       "Resolve your paid-seat seller association with support before deleting your account."
     )
+  const seatReviews = [
+    ...(await ctx.db
+      .query("seatSettlementReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("seatSettlementReviews")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+  ]
+  const seatAttempts = [
+    ...(await ctx.db
+      .query("seatRefundAttempts")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("seatRefundAttempts")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+  ]
+  if (
+    seatReviews.some((r) => r.status === "held") ||
+    hasOutstandingSeatRefunds(seatAttempts) ||
+    seats.some(hasPlannedSeatRefundDue)
+  )
+    reasons.push("Seat refunds or settlement review must resolve before deleting your account.")
   const damage = [
     ...(await ctx.db
       .query("damageInvoices")

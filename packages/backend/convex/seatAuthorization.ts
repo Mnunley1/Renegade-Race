@@ -1,3 +1,4 @@
+import { hasOutstandingSeatRefunds, hasPlannedSeatRefundDue } from "./seatRefundLiability"
 import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import {
@@ -337,6 +338,20 @@ export const retireSeller = internalMutation({
         "Resolve open seat bookings and pending payments before seller retirement"
       )
     }
+    const reviews = await ctx.db
+      .query("seatSettlementReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
+      .collect()
+    const attempts = await ctx.db
+      .query("seatRefundAttempts")
+      .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
+      .collect()
+    if (
+      reviews.some((r) => r.status === "held") ||
+      hasOutstandingSeatRefunds(attempts) ||
+      bookings.some(hasPlannedSeatRefundDue)
+    )
+      throw new Error("Resolve seat refund settlement before seller retirement")
     const operation = await ctx.db
       .query("accountOperations")
       .withIndex("by_subject", (q) => q.eq("subject", association.sellerId))

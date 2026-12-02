@@ -1,3 +1,4 @@
+import { seatRefundSummary } from "./seatRefunds"
 import {
   isSeatCapability,
   requireSeatCapability,
@@ -518,11 +519,11 @@ export const cancel = mutation({
     // The seat is released either way (see promote above).
     if (captured && refundPercentage > 0) {
       const fullReason = cancelledByTeam
-        ? "The team cancelled this seat — refunded in full."
-        : `Seat cancelled ${SEAT_DRIVER_FULL_REFUND_MIN_DAYS} or more days before the race — refunded in full.`
+        ? "The team cancelled this seat — full refund requested."
+        : `Seat cancelled ${SEAT_DRIVER_FULL_REFUND_MIN_DAYS} or more days before the race — full refund requested.`
       const partialReason =
         `Seat cancelled at least ${SEAT_DRIVER_PARTIAL_REFUND_MIN_DAYS} and less than ` +
-        `${SEAT_DRIVER_FULL_REFUND_MIN_DAYS} days before the race — ${refundPercentage}% refunded.`
+        `${SEAT_DRIVER_FULL_REFUND_MIN_DAYS} days before the race — ${refundPercentage}% refund requested.`
       const reason = refundPercentage === 100 ? fullReason : partialReason
       await reserveAccountOperation(ctx, `seat-cancellation-refund:${booking._id}`, [
         booking.driverId,
@@ -536,7 +537,7 @@ export const cancel = mutation({
       await notify(ctx, {
         userId: booking.driverId,
         type: "seat_cancelled",
-        title: "Seat payment refunded",
+        title: "Seat refund requested",
         message: reason,
         link: "/trips",
         metadata: { bookingId: args.bookingId },
@@ -655,6 +656,7 @@ export const expireApprovedUnpaidBookings = internalMutation({
 })
 
 async function enrichBooking(ctx: any, booking: any, viewer: "driver" | "team" | "admin") {
+  const refundSummary = await seatRefundSummary(ctx, booking._id)
   const [offering, teamCar, event, team, driver, host, conversation] = await Promise.all([
     ctx.db.get(booking.seatOfferingId),
     ctx.db.get(booking.teamCarId),
@@ -691,12 +693,14 @@ async function enrichBooking(ctx: any, booking: any, viewer: "driver" | "team" |
     return {
       ...bookingPublic,
       ...shared,
+      refundSummary,
     }
   }
 
   return {
     ...booking,
     ...shared,
+    refundSummary,
     driver: viewer === "admin" ? driver : publicUserProfile(driver),
   }
 }
