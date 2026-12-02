@@ -53,3 +53,27 @@ export function getRentalPayoutHoldError(error: unknown): string | null {
   }
   return null
 }
+
+/** Never mount payment confirmation with missing or contradictory server amounts. */
+export function isValidRentalCardQuote(
+  subtotal: number,
+  result: {
+    amount?: number
+    processingFee?: number
+    chargeAmount?: number
+    clientSecret?: string
+  }
+) {
+  return (
+    Number.isSafeInteger(subtotal) &&
+    subtotal > 0 &&
+    Number.isSafeInteger(result.processingFee) &&
+    (result.processingFee ?? 0) > 0 &&
+    Number.isSafeInteger(result.chargeAmount) &&
+    (result.chargeAmount ?? 0) > subtotal &&
+    subtotal + (result.processingFee ?? 0) === result.chargeAmount &&
+    (result.amount === undefined || result.amount === subtotal) &&
+    typeof result.clientSecret === "string" &&
+    result.clientSecret.length > 0
+  )
+}

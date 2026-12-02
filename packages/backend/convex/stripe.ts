@@ -32,6 +32,7 @@ import {
 } from "./pricing"
 import { rateLimiter } from "./rateLimiter"
 import { assertRentalDatesAvailable, getRentalConflicts } from "./rentalAvailability"
+import { rentalRefundTierForDays } from "./rentalCancellationPolicy"
 import { validateRentalQuote } from "./rentalQuote"
 import { issueRentalRefund, syncRentalRefunds } from "./rentalRefunds"
 import { recordRefundObservations } from "./rentalSettlement"
@@ -96,32 +97,7 @@ export function calculateRefundTier(
   const diffTime = start.getTime() - now.getTime()
   const daysUntilStart = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
 
-  // Apply policy-specific rules
-  if (policyType === "flexible") {
-    if (daysUntilStart >= 1) {
-      return { percentage: 100, policy: "full" }
-    }
-    return { percentage: 50, policy: "partial" }
-  }
-
-  if (policyType === "strict") {
-    if (daysUntilStart >= 14) {
-      return { percentage: 100, policy: "full" }
-    }
-    if (daysUntilStart >= 7) {
-      return { percentage: 50, policy: "partial" }
-    }
-    return { percentage: 0, policy: "none" }
-  }
-
-  // Default: moderate policy
-  if (daysUntilStart >= 7) {
-    return { percentage: 100, policy: "full" }
-  }
-  if (daysUntilStart >= 2) {
-    return { percentage: 50, policy: "partial" }
-  }
-  return { percentage: 0, policy: "none" }
+  return rentalRefundTierForDays(daysUntilStart, policyType)
 }
 
 // Initialize Stripe client from component

@@ -6,6 +6,8 @@ import InvoiceDetailPage from "@/app/deals/invoices/[id]/page"
 import InvoicesPage from "@/app/deals/invoices/page"
 import PaddockPage from "@/app/paddock/page"
 
+const LINE_ITEM_GROUP = /^Line item/
+
 const mock = vi.hoisted(() => ({
   invoices: undefined as Record<string, unknown>[] | undefined,
   invoice: undefined as Record<string, unknown> | null | undefined,
@@ -39,6 +41,11 @@ vi.mock("next/navigation", () => ({ useParams: () => ({ id: "invoice" }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mock.toastError } }))
 vi.mock("@/lib/error-handler", () => ({ handleErrorWithContext: mock.handleError }))
 vi.mock("convex/react", () => ({
+  useConvex: () => ({
+    query: () => {
+      throw new Error("Unexpected booking rollout read")
+    },
+  }),
   useConvexAuth: () => ({ isLoading: false, isAuthenticated: mock.signedIn }),
   useQuery: (fn: Parameters<typeof getFunctionName>[0], args: unknown) => {
     const name = getFunctionName(fn)
@@ -59,6 +66,8 @@ vi.mock("convex/react", () => ({
         return mock.feed
       case "posts:listOnlineNow":
         return []
+      case "posts:discover":
+        return { vehicles: [], coaches: [], events: [] }
       default:
         return
     }
@@ -133,6 +142,7 @@ afterEach(cleanup)
 
 function openInvoiceForm() {
   fireEvent.click(screen.getByRole("button", { name: "Create invoice" }))
+  fireEvent.click(screen.getByRole("button", { name: "Standalone invoice" }))
   return within(screen.getByRole("form", { name: "Create invoice" }))
 }
 
@@ -155,8 +165,8 @@ it("preserves every invoice field while closing and reopening without sending", 
   render(<InvoicesPage />)
   const form = openInvoiceForm()
   fireEvent.change(form.getByLabelText("Title"), { target: { value: "Coaching package" } })
-  fireEvent.change(form.getByLabelText("Recipient"), { target: { value: "Driver" } })
-  fireEvent.change(form.getAllByRole("combobox")[0]!, { target: { value: "recipient" } })
+  fireEvent.focus(form.getByRole("combobox", { name: "Recipient" }))
+  fireEvent.keyDown(form.getByRole("combobox", { name: "Recipient" }), { key: "Enter" })
   fireEvent.change(form.getAllByRole("combobox")[1]!, { target: { value: "vehicle" } })
   fireEvent.change(form.getByLabelText("Due date"), { target: { value: "2030-01-05" } })
   fireEvent.change(form.getAllByLabelText("Description")[0]!, {
@@ -167,9 +177,11 @@ it("preserves every invoice field while closing and reopening without sending", 
   fireEvent.change(item.getByLabelText("Quantity"), { target: { value: "2" } })
   fireEvent.change(item.getByLabelText("Unit price ($)"), { target: { value: "20.46" } })
   fireEvent.click(form.getByRole("checkbox", { name: "Card" }))
+  mock.queries.mockClear()
   fireEvent.click(screen.getByRole("button", { name: "Close form" }))
   expect(screen.queryByRole("form")).toBeNull()
-  expect(mock.queries).toHaveBeenLastCalledWith("users:searchForInvoiceRecipients", "skip")
+  expect(mock.queries).toHaveBeenCalledWith("users:searchForInvoiceRecipients", "skip")
+  expect(mock.queries).toHaveBeenCalledWith("vehicles:getByOwner", "skip")
   const restored = openInvoiceForm()
   expect(restored.getByLabelText("Title")).toHaveValue("Coaching package")
   expect(restored.getByLabelText("Recipient")).toHaveValue("Driver")
@@ -177,7 +189,7 @@ it("preserves every invoice field while closing and reopening without sending", 
   expect(restored.getAllByLabelText("Description")[0]).toHaveValue("Bring a helmet")
   expect(restored.getByLabelText("Quantity")).toHaveValue(2)
   expect(restored.getByLabelText("Unit price ($)")).toHaveValue(20.46)
-  expect(restored.getAllByRole("combobox")[0]).toHaveValue("recipient")
+  expect(restored.getAllByRole("combobox")[0]).toHaveValue("Driver")
   expect(restored.getAllByRole("combobox")[1]).toHaveValue("vehicle")
   expect(restored.getByRole("checkbox", { name: "Card" })).not.toBeChecked()
   expect(restored.getByRole("checkbox", { name: "ACH Direct Debit" })).toBeChecked()
@@ -189,7 +201,8 @@ it("sends the unchanged invoice payload only after explicit submission", async (
   render(<InvoicesPage />)
   const form = openInvoiceForm()
   fireEvent.change(form.getByLabelText("Title"), { target: { value: "Coaching package" } })
-  fireEvent.change(form.getAllByRole("combobox")[0]!, { target: { value: "recipient" } })
+  fireEvent.focus(form.getByRole("combobox", { name: "Recipient" }))
+  fireEvent.keyDown(form.getByRole("combobox", { name: "Recipient" }), { key: "Enter" })
   fireEvent.change(form.getAllByRole("combobox")[1]!, { target: { value: "vehicle" } })
   fireEvent.change(form.getByLabelText("Due date"), { target: { value: "2030-01-05" } })
   fireEvent.change(form.getAllByLabelText("Description")[0]!, {
@@ -225,7 +238,7 @@ it("labels line item fields and removal controls while keeping one item", () => 
     within(form.getByRole("group", { name: "Line item 2" })).getByLabelText("Unit price ($)")
   ).toHaveAttribute("step", "0.01")
   fireEvent.click(form.getByRole("button", { name: "Remove line item 1" }))
-  expect(form.getAllByRole("group")).toHaveLength(1)
+  expect(form.getAllByRole("group", { name: LINE_ITEM_GROUP })).toHaveLength(1)
   expect(mock.createDraft).not.toHaveBeenCalled()
 })
 
@@ -259,7 +272,12 @@ it("keeps invoice payment method actions explicit and unchanged", async () => {
   mock.invoice = invoice
   render(<InvoiceDetailPage />)
   expect(mock.choosePayment).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole("button", { name: "Pay by card$40.92" }))
+  const quote = within(screen.getByRole("region", { name: "Card payment breakdown" }))
+  expect(quote.getByText("Card processing fee").nextElementSibling).toHaveTextContent("$1.54")
+  expect(quote.getByText("Total by card").nextElementSibling).toHaveTextContent("$42.46")
+  fireEvent.click(
+    screen.getByRole("button", { name: "Pay by card$42.46 includes $1.54 card processing fee" })
+  )
   await waitFor(() =>
     expect(mock.choosePayment).toHaveBeenCalledWith({
       invoiceId: "invoice",
@@ -271,30 +289,30 @@ it("keeps invoice payment method actions explicit and unchanged", async () => {
 it("announces the selected paddock scope and separates feed loading from empty", () => {
   const page = render(<PaddockPage />)
   expect(screen.getByRole("heading", { level: 1, name: "The Paddock" })).toBeInTheDocument()
-  expect(screen.getByRole("button", { name: "For you" })).toHaveAttribute("aria-pressed", "true")
+  expect(screen.getByRole("button", { name: "Latest" })).toHaveAttribute("aria-pressed", "true")
   expect(screen.getByRole("status", { name: "Loading paddock posts" })).toBeInTheDocument()
-  expect(screen.queryByText("The paddock is quiet right now.")).toBeNull()
+  expect(screen.queryByRole("heading", { name: "Build your paddock" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "Following" }))
   expect(mock.queries).toHaveBeenCalledWith("posts:listFeed", { scope: "following", limit: 50 })
-  expect(screen.getByRole("button", { name: "For you" })).toHaveAttribute("aria-pressed", "false")
+  expect(screen.getByRole("button", { name: "Latest" })).toHaveAttribute("aria-pressed", "false")
   expect(screen.getByRole("button", { name: "Following" })).toHaveAttribute("aria-pressed", "true")
   mock.feed = []
   page.rerender(<PaddockPage />)
-  expect(screen.getByText("The paddock is quiet right now.")).toBeInTheDocument()
+  expect(screen.getByRole("heading", { name: "Build your paddock" })).toBeInTheDocument()
 })
 
 it("preserves a failed paddock post and permits an explicit retry", async () => {
   mock.createPost.mockRejectedValueOnce(new Error("Internal server details"))
   render(<PaddockPage />)
-  fireEvent.change(screen.getByRole("textbox", { name: "Write a paddock post" }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "What’s happening at the track?" }), {
     target: { value: "Our next track day" },
   })
   expect(mock.createPost).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole("button", { name: "Post" }))
+  fireEvent.click(screen.getByRole("button", { name: "Post update" }))
   expect(await screen.findByRole("alert")).toHaveTextContent("Your post could not be shared")
   expect(screen.getByRole("textbox")).toHaveValue("Our next track day")
-  expect(screen.getByRole("button", { name: "Post" })).toBeEnabled()
-  fireEvent.click(screen.getByRole("button", { name: "Post" }))
+  expect(screen.getByRole("button", { name: "Post update" })).toBeEnabled()
+  fireEvent.click(screen.getByRole("button", { name: "Post update" }))
   await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""))
   expect(mock.createPost).toHaveBeenCalledTimes(2)
   expect(mock.createPost).toHaveBeenLastCalledWith({ content: "Our next track day" })
@@ -305,7 +323,11 @@ it("preserves ACH-only and no-deposit choices in the submitted payload", async (
   render(<InvoicesPage />)
   const form = openInvoiceForm()
   fireEvent.change(form.getByLabelText("Title"), { target: { value: "ACH invoice" } })
-  fireEvent.change(form.getAllByRole("combobox")[0]!, { target: { value: "recipient" } })
+  const item = within(form.getByRole("group", { name: "Line item 1" }))
+  fireEvent.change(item.getByLabelText("Description"), { target: { value: "Service" } })
+  fireEvent.change(item.getByLabelText("Unit price ($)"), { target: { value: "10.23" } })
+  fireEvent.focus(form.getByRole("combobox", { name: "Recipient" }))
+  fireEvent.keyDown(form.getByRole("combobox", { name: "Recipient" }), { key: "Enter" })
   fireEvent.click(form.getByRole("checkbox", { name: "Card" }))
   fireEvent.click(form.getByRole("button", { name: "Send invoice" }))
   await waitFor(() => expect(mock.send).toHaveBeenCalledTimes(1))
@@ -314,18 +336,27 @@ it("preserves ACH-only and no-deposit choices in the submitted payload", async (
   )
 })
 
-it("preserves invoice inputs and keeps the form available when creation fails", async () => {
+it("preserves uncertain legacy invoice inputs for manual recovery without creating duplicates", async () => {
   mock.createDraft.mockRejectedValueOnce(new Error("Service unavailable"))
   render(<InvoicesPage />)
   const form = openInvoiceForm()
   fireEvent.change(form.getByLabelText("Title"), { target: { value: "Keep this invoice" } })
-  fireEvent.change(form.getAllByRole("combobox")[0]!, { target: { value: "recipient" } })
+  const item = within(form.getByRole("group", { name: "Line item 1" }))
+  fireEvent.change(item.getByLabelText("Description"), { target: { value: "Service" } })
+  fireEvent.change(item.getByLabelText("Unit price ($)"), { target: { value: "10.23" } })
+  fireEvent.focus(form.getByRole("combobox", { name: "Recipient" }))
+  fireEvent.keyDown(form.getByRole("combobox", { name: "Recipient" }), { key: "Enter" })
   fireEvent.click(form.getByRole("button", { name: "Send invoice" }))
   await waitFor(() =>
     expect(mock.handleError).toHaveBeenCalledWith(expect.any(Error), { action: "send invoice" })
   )
   expect(screen.getByLabelText("Title")).toHaveValue("Keep this invoice")
-  expect(screen.getByRole("button", { name: "Send invoice" })).toBeEnabled()
+  expect(screen.getByRole("button", { name: "Send invoice" })).toBeDisabled()
+  expect(screen.getByRole("link", { name: "Review recent invoices" })).toHaveAttribute(
+    "href",
+    "#invoice-list-heading"
+  )
+  expect(mock.createDraft).toHaveBeenCalledTimes(1)
   expect(screen.getByRole("button", { name: "Close form" })).toBeEnabled()
   expect(mock.send).not.toHaveBeenCalled()
 })

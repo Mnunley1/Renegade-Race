@@ -1,6 +1,7 @@
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { mutation, query } from "./_generated/server"
+import { listManagedTeams, requireTeamAccess } from "./teamAccess"
 import { getCurrentUserOrThrow } from "./users"
 
 export const apply = mutation({
@@ -51,16 +52,20 @@ export const updateStatus = mutation({
       throw new Error("Application not found")
     }
 
-    // Only team owner can accept/decline, driver can withdraw
+    // Team workspace members can accept/decline; only the applicant can withdraw.
     if (args.status === "withdrawn") {
       if (application.driverId !== user.externalId) {
         throw new Error("Not authorized to withdraw this application")
       }
     } else {
-      const team = await ctx.db.get(application.teamId)
-      if (!team || team.ownerId !== user.externalId) {
-        throw new Error("Not authorized to update this application status")
-      }
+      await requireTeamAccess(ctx, application.teamId, user.externalId)
+    }
+
+    // Repeated/concurrent decisions are idempotent, and stale reviewers cannot
+    // overwrite another decision or an applicant's withdrawal.
+    if (application.status === args.status) return args.applicationId
+    if (application.status !== "pending") {
+      throw new Error("This application has already been decided or withdrawn")
     }
 
     await ctx.db.patch(args.applicationId, {
@@ -76,16 +81,32 @@ export const updateStatus = mutation({
         .first()
 
       const now = Date.now()
-      await ctx.db.insert("teamMembers", {
-        teamId: application.teamId,
-        driverProfileId: driverProfile?._id,
-        userId: application.driverId,
-        role: "driver",
-        joinedAt: now,
-        status: "active",
-        createdAt: now,
-        updatedAt: now,
-      })
+      const existing = await ctx.db
+        .query("teamMembers")
+        .withIndex("by_team_user", (q) =>
+          q.eq("teamId", application.teamId).eq("userId", application.driverId)
+        )
+        .first()
+      if (!existing) {
+        await ctx.db.insert("teamMembers", {
+          teamId: application.teamId,
+          driverProfileId: driverProfile?._id,
+          userId: application.driverId,
+          role: "driver",
+          joinedAt: now,
+          status: "active",
+          createdAt: now,
+          updatedAt: now,
+        })
+      } else if (existing.status !== "active") {
+        await ctx.db.patch(existing._id, {
+          driverProfileId: driverProfile?._id,
+          role: "driver",
+          status: "active",
+          joinedAt: now,
+          updatedAt: now,
+        })
+      }
     }
 
     // Notify driver of status change
@@ -109,11 +130,7 @@ export const getByTeam = query({
   args: { teamId: v.id("teams") },
   handler: async (ctx, args) => {
     const user = await getCurrentUserOrThrow(ctx)
-    const team = await ctx.db.get(args.teamId)
-
-    if (!team || team.ownerId !== user.externalId) {
-      throw new Error("Not authorized to view applications for this team")
-    }
+    await requireTeamAccess(ctx, args.teamId, user.externalId)
 
     return await ctx.db
       .query("teamApplications")
@@ -133,7 +150,6 @@ export const getPublicByTeam = query({
     return applications.map((app) => ({
       _id: app._id,
       status: app.status,
-      message: app.message,
       createdAt: app.createdAt,
     }))
   },
@@ -176,12 +192,15 @@ export const getByStatus = query({
   handler: async (ctx, args) => {
     const user = await getCurrentUserOrThrow(ctx)
 
-    return await ctx.db
+    const teams = await listManagedTeams(ctx, user.externalId)
+    const managedIds = new Set(teams.map((team) => team._id))
+    const applications = await ctx.db
       .query("teamApplications")
       .withIndex("by_status", (q) => q.eq("status", args.status))
-      .filter((q) =>
-        q.or(q.eq(q.field("driverId"), user.externalId), q.eq(q.field("teamId"), user.externalId))
-      )
       .collect()
+    return applications.filter(
+      (application) =>
+        application.driverId === user.externalId || managedIds.has(application.teamId)
+    )
   },
 })

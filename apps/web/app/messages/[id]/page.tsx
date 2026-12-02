@@ -632,6 +632,7 @@ function ChatPageContent({ user }: { user: { id: string } }) {
               onDelete={handleDeleteConversation}
               participant={pendingConversation ? recipientUser : otherUser}
               reservation={pendingConversation ? null : conversation?.reservation}
+              seatAnnouncementId={pendingConversation ? null : conversation?.seatAnnouncementId}
               vehicle={pendingConversation ? pendingVehicle : vehicle}
               vehicleHref={vehicleHref}
               vehicleImageKey={vehicleImageKey}

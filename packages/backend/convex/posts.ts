@@ -2,6 +2,12 @@ import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, type QueryCtx, query } from "./_generated/server"
 import { logActivityEventInternal } from "./activity"
+import {
+  activityAttachments,
+  listPaddockAttachments,
+  postAttachments,
+  validatePostAttachment,
+} from "./postAttachments"
 import { requirePublicMediaUpload } from "./r2"
 import { loadPublicActor, publicDisplayName } from "./userProfile"
 import { getCurrentUser, getCurrentUserOrThrow } from "./users"
@@ -27,6 +33,9 @@ export const createPost = mutation({
     teamId: v.optional(v.id("teams")),
     trackId: v.optional(v.id("tracks")),
     vehicleId: v.optional(v.id("vehicles")),
+    coachProfileId: v.optional(v.id("coachProfiles")),
+    eventId: v.optional(v.id("teamEvents")),
+    seatAnnouncementId: v.optional(v.id("seatAnnouncements")),
     mediaR2Keys: v.optional(v.array(v.string())),
     mediaType: v.optional(v.union(v.literal("image"), v.literal("video"), v.literal("mixed"))),
   },
@@ -39,6 +48,8 @@ export const createPost = mutation({
     if (trimmed.length > 5_000) {
       throw new Error("Post content too long (max 5000 chars)")
     }
+
+    await validatePostAttachment(ctx, args)
 
     // If posting on behalf of a team, verify ownership/membership.
     if (args.teamId) {
@@ -67,6 +78,9 @@ export const createPost = mutation({
       content: trimmed,
       trackId: args.trackId,
       vehicleId: args.vehicleId,
+      coachProfileId: args.coachProfileId,
+      eventId: args.eventId,
+      seatAnnouncementId: args.seatAnnouncementId,
       mediaR2Keys: args.mediaR2Keys,
       mediaType: args.mediaType,
       reactionCount: 0,
@@ -202,14 +216,35 @@ export const deleteComment = mutation({
 // Queries
 // ============================================================
 
+export const listAttachmentOptions = query({
+  args: {
+    type: v.union(v.literal("vehicle"), v.literal("coach"), v.literal("event"), v.literal("seat")),
+    search: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => listPaddockAttachments(ctx, args.type, { search: args.search }),
+})
+
+export const discover = query({
+  args: {},
+  handler: async (ctx) => {
+    const [vehicles, coaches, events, seats] = await Promise.all([
+      listPaddockAttachments(ctx, "vehicle", { limit: 3 }),
+      listPaddockAttachments(ctx, "coach", { limit: 3 }),
+      listPaddockAttachments(ctx, "event", { limit: 3, upcomingEvents: true }),
+      listPaddockAttachments(ctx, "seat", { limit: 3 }),
+    ])
+    return { vehicles, coaches, events, seats }
+  },
+})
+
 export const getPost = query({
-  args: { postId: v.string() },
+  args: { postId: v.string(), includeSeatAnnouncements: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const postId = ctx.db.normalizeId("posts", args.postId)
     if (!postId) return null
     const post = await ctx.db.get(postId)
     if (!post || post.isDeleted) return null
-    return await enrichPost(ctx, post)
+    return await enrichPost(ctx, post, args.includeSeatAnnouncements === true)
   },
 })
 
@@ -217,13 +252,16 @@ export const listFeed = query({
   args: {
     scope: v.union(v.literal("for_you"), v.literal("following"), v.literal("global")),
     limit: v.optional(v.number()),
+    includeSeatAnnouncements: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const limit = Math.min(args.limit ?? FEED_PAGE_SIZE, 100)
     const me = await getCurrentUser(ctx)
 
     if (args.scope === "following") {
-      return me ? await followingFeed(ctx, me.externalId, limit) : []
+      return me
+        ? await followingFeed(ctx, me.externalId, limit, args.includeSeatAnnouncements === true)
+        : []
     }
     const posts = await ctx.db
       .query("posts")
@@ -232,7 +270,9 @@ export const listFeed = query({
       .filter((q) => q.neq(q.field("isDeleted"), true))
       .take(limit)
 
-    const enrichedPosts = await Promise.all(posts.map((p) => enrichPost(ctx, p)))
+    const enrichedPosts = await Promise.all(
+      posts.map((p) => enrichPost(ctx, p, args.includeSeatAnnouncements === true))
+    )
 
     if (args.scope === "global") {
       return enrichedPosts
@@ -248,7 +288,7 @@ export const listFeed = query({
       activitiesRaw
         .filter((a) => a.type !== "post_created")
         .slice(0, 10)
-        .map((a) => enrichActivity(ctx, a))
+        .map((a) => enrichActivity(ctx, a, args.includeSeatAnnouncements === true))
     )
 
     return [...enrichedPosts, ...activities]
@@ -315,7 +355,7 @@ export const listComments = query({
 // Helpers
 // ============================================================
 
-async function enrichPost(ctx: QueryCtx, post: Doc<"posts">) {
+async function enrichPost(ctx: QueryCtx, post: Doc<"posts">, includeSeatAnnouncements = false) {
   const me = await getCurrentUser(ctx)
   const author = await loadActor(ctx, post.authorId)
   let userReaction: string | null = null
@@ -331,6 +371,9 @@ async function enrichPost(ctx: QueryCtx, post: Doc<"posts">) {
     ...post,
     author,
     userReaction,
+    attachments: (await postAttachments(ctx, post)).filter(
+      (item) => includeSeatAnnouncements || item.type !== "seat"
+    ),
   }
 }
 
@@ -338,7 +381,11 @@ async function loadActor(ctx: QueryCtx, externalId: string) {
   return await loadPublicActor(ctx, externalId)
 }
 
-async function enrichActivity(ctx: QueryCtx, activity: Doc<"activityEvents">) {
+async function enrichActivity(
+  ctx: QueryCtx,
+  activity: Doc<"activityEvents">,
+  includeSeatAnnouncements = false
+) {
   return {
     _kind: "activity" as const,
     _id: activity._id,
@@ -348,6 +395,9 @@ async function enrichActivity(ctx: QueryCtx, activity: Doc<"activityEvents">) {
     targetId: activity.targetId,
     metadata: activity.metadata,
     actor: await loadActor(ctx, activity.actorId),
+    attachments: (await activityAttachments(ctx, activity)).filter(
+      (item) => includeSeatAnnouncements || item.type !== "seat"
+    ),
   }
 }
 
@@ -357,7 +407,12 @@ function newestUnique<T extends { _id: string; createdAt: number }>(rows: T[], l
     .slice(0, limit)
 }
 
-async function followingFeed(ctx: QueryCtx, followerId: string, limit: number) {
+async function followingFeed(
+  ctx: QueryCtx,
+  followerId: string,
+  limit: number,
+  includeSeatAnnouncements = false
+) {
   const follows = await ctx.db
     .query("follows")
     .withIndex("by_follower", (q) => q.eq("followerId", followerId))
@@ -413,8 +468,10 @@ async function followingFeed(ctx: QueryCtx, followerId: string, limit: number) {
   const posts = newestUnique(postGroups.flat(), limit)
   const activities = newestUnique(activityGroups.flat(), 10)
   return [
-    ...(await Promise.all(posts.map((post) => enrichPost(ctx, post)))),
-    ...(await Promise.all(activities.map((activity) => enrichActivity(ctx, activity)))),
+    ...(await Promise.all(posts.map((post) => enrichPost(ctx, post, includeSeatAnnouncements)))),
+    ...(await Promise.all(
+      activities.map((activity) => enrichActivity(ctx, activity, includeSeatAnnouncements))
+    )),
   ]
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, limit)

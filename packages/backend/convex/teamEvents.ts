@@ -1,6 +1,7 @@
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { mutation, query } from "./_generated/server"
+import { requireTeamAccess } from "./teamAccess"
 import { publicUserProfile } from "./userProfile"
 import { getCurrentUserOrThrow } from "./users"
 
@@ -23,11 +24,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getCurrentUserOrThrow(ctx)
-    const team = await ctx.db.get(args.teamId)
-
-    if (!team || team.ownerId !== user.externalId) {
-      throw new Error("Not authorized to create events for this team")
-    }
+    const team = await requireTeamAccess(ctx, args.teamId, user.externalId)
 
     const now = Date.now()
     const eventId = await ctx.db.insert("teamEvents", {
@@ -87,10 +84,7 @@ export const update = mutation({
       throw new Error("Event not found")
     }
 
-    const team = await ctx.db.get(event.teamId)
-    if (!team || team.ownerId !== user.externalId) {
-      throw new Error("Not authorized to update this event")
-    }
+    await requireTeamAccess(ctx, event.teamId, user.externalId)
 
     const { eventId, ...updates } = args
     await ctx.db.patch(eventId, {
@@ -112,10 +106,7 @@ export const remove = mutation({
       throw new Error("Event not found")
     }
 
-    const team = await ctx.db.get(event.teamId)
-    if (!team || team.ownerId !== user.externalId) {
-      throw new Error("Not authorized to delete this event")
-    }
+    await requireTeamAccess(ctx, event.teamId, user.externalId)
 
     // Delete RSVPs
     const rsvps = await ctx.db

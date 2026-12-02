@@ -28,6 +28,7 @@ import {
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { AuthLink } from "@/components/auth-link"
+import { teamOrganizationsEnabled } from "@/components/grid/team-organization"
 import { api } from "@/lib/convex"
 
 function HostMenuItem({
@@ -228,6 +229,36 @@ export function UserMenu() {
           </DropdownMenuItem>
         </DropdownMenuGroup>
 
+        <DropdownMenuSeparator />
+
+        <DropdownMenuLabel>The Grid</DropdownMenuLabel>
+        <DropdownMenuGroup>
+          {(
+            [
+              ["/motorsports/profile/driver", "My driver profile"],
+              ["/motorsports/profile/team", "My team profile"],
+              ["/motorsports/applications", "My applications"],
+              ["/motorsports/manage", "Manage open seats"],
+            ] as const
+          ).map(([href, label]) => (
+            <DropdownMenuItem asChild key={href}>
+              <Link
+                aria-current={isActive(href) ? "page" : undefined}
+                className="flex min-h-11 items-center text-sm"
+                href={href}
+              >
+                {label}
+              </Link>
+            </DropdownMenuItem>
+          ))}
+          {teamOrganizationsEnabled() && (
+            <DropdownMenuItem asChild>
+              <Link className="flex min-h-11 items-center text-sm" href="/motorsports/organization">
+                Team workspace & members
+              </Link>
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
 
         {/* Account */}

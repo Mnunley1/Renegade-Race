@@ -60,6 +60,7 @@ const PRIMARY_LINKS = [
   ["Rentals", "/vehicles"],
   ["Coaching", "/coaches"],
   ["Paddock", "/paddock"],
+  ["The Grid", "/motorsports"],
 ]
 const REMOVED_LABELS = [
   "Vehicles",
@@ -93,7 +94,7 @@ function openUserMenu() {
 it.each([
   true,
   false,
-])("shows exactly three primary destinations when signed in is %s", (signedIn) => {
+])("shows exactly four primary destinations when signed in is %s", (signedIn) => {
   mock.signedIn = signedIn
   render(<Navigation />)
   const nav = screen.getByRole("navigation", { name: "Primary navigation" })
@@ -106,8 +107,16 @@ it.each([
     .map((link) => link.getAttribute("href"))
   expect(hrefs).toEqual(
     signedIn
-      ? ["/", "/vehicles", "/coaches", "/paddock"]
-      : ["/", "/vehicles", "/coaches", "/paddock", "/sign-in?redirect_url=%2F", "/sign-up"]
+      ? ["/", "/vehicles", "/coaches", "/paddock", "/motorsports"]
+      : [
+          "/",
+          "/vehicles",
+          "/coaches",
+          "/paddock",
+          "/motorsports",
+          "/sign-in?redirect_url=%2F",
+          "/sign-up",
+        ]
   )
   expect(screen.queryByRole("button", { name: "Notifications" }) !== null).toBe(signedIn)
   expect(screen.queryByRole("button", { name: "Open user menu" }) !== null).toBe(signedIn)
@@ -136,7 +145,7 @@ it("keeps every signed-in tool in the shared user menu with the messages badge",
   expect(messages).toHaveAttribute("href", "/messages")
   expect(within(messages).getByText("3")).toBeInTheDocument()
   expect(menu.getByRole("menuitem", { name: "Sign Out" })).toBeInTheDocument()
-  expect(menu.getAllByRole("menuitem")).toHaveLength(9)
+  expect(menu.getAllByRole("menuitem")).toHaveLength(13)
 })
 
 it("keeps the mobile hamburger to primary links and exposes tools through the same avatar", async () => {
@@ -151,7 +160,7 @@ it("keeps the mobile hamburger to primary links and exposes tools through the sa
     within(dialog)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"))
-  ).toEqual(["/", "/vehicles", "/coaches", "/paddock"])
+  ).toEqual(["/", "/vehicles", "/coaches", "/paddock", "/motorsports"])
   expect(within(dialog).queryByRole("link", { name: "My Trips" })).toBeNull()
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -245,4 +254,16 @@ it.each([
   expect(mock.push).toHaveBeenCalledWith(expected)
   expect(JSON.parse(sessionStorage.getItem(rentalDraftKey("vehicle"))!)).toEqual(draft)
   if (mobile) expect(screen.queryByRole("dialog")).toBeNull()
+})
+
+it("keeps Grid profile, applications and seat management tools in the user menu", async () => {
+  render(<Navigation />)
+  const menu = await openUserMenu()
+  for (const [name, href] of [
+    ["My driver profile", "/motorsports/profile/driver"],
+    ["My team profile", "/motorsports/profile/team"],
+    ["My applications", "/motorsports/applications"],
+    ["Manage open seats", "/motorsports/manage"],
+  ])
+    expect(within(menu).getByRole("menuitem", { name })).toHaveAttribute("href", href)
 })

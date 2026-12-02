@@ -56,7 +56,7 @@ export function DriverCard({
       : "")
 
   return (
-    <Link className="flex h-full" href={`/motorsports/drivers/${id}`}>
+    <Link className="flex h-full min-w-0" href={`/motorsports/drivers/${id}`}>
       <Card
         className={cn(
           "group relative flex h-full w-full cursor-pointer flex-col overflow-hidden border border-border bg-card transition-all duration-300 hover:border-foreground/15 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.22)]",
@@ -64,10 +64,10 @@ export function DriverCard({
         )}
         {...props}
       >
-        <CardContent className="flex flex-1 flex-col p-5">
+        <CardContent className="flex min-w-0 flex-1 flex-col p-5">
           <div className="flex flex-1 flex-col">
             <div className="flex items-start gap-4">
-              <div className="relative size-28 shrink-0 overflow-hidden rounded-full ring-2 ring-border">
+              <div className="relative size-16 shrink-0 overflow-hidden rounded-full ring-2 ring-border sm:size-28">
                 {avatarUrl && avatarUrl.trim() !== "" ? (
                   <Image alt={name} className="object-cover" fill src={avatarUrl} />
                 ) : (

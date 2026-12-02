@@ -22,6 +22,7 @@ import {
   getRentalPayoutHoldError,
   getRentalQuoteError,
   isTerminalRentalPaymentError,
+  isValidRentalCardQuote,
 } from "@/lib/rental-checkout"
 import { formatVehicleTitle } from "@/lib/vehicle-year"
 
@@ -43,15 +44,17 @@ function PaymentForm({
   const router = useRouter()
 
   const [isProcessing, setIsProcessing] = useState(false)
+  const inFlight = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!(stripe && elements)) {
+    if (!(stripe && elements) || inFlight.current) {
       return
     }
 
+    inFlight.current = true
     setIsProcessing(true)
     setError(null)
 
@@ -59,6 +62,7 @@ function PaymentForm({
       const { error: submitError } = await elements.submit()
       if (submitError) {
         setError(submitError.message || "Payment failed")
+        inFlight.current = false
         setIsProcessing(false)
         return
       }
@@ -73,12 +77,14 @@ function PaymentForm({
 
       if (confirmError) {
         setError(confirmError.message || "Payment failed")
+        inFlight.current = false
         setIsProcessing(false)
       } else {
         router.push(`/checkout/success?reservationId=${reservationId}`)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Payment failed")
+      inFlight.current = false
       setIsProcessing(false)
     }
   }
@@ -101,12 +107,10 @@ function PaymentForm({
           <span className="text-muted-foreground">Rental subtotal</span>
           <span className="font-medium">{formatRentalUsd(listingAmountCents)}</span>
         </div>
-        {processingFeeCents > 0 && (
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">Card processing fee</span>
-            <span className="font-medium">{formatRentalUsd(processingFeeCents)}</span>
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="text-muted-foreground">Card processing fee</span>
+          <span className="font-medium">{formatRentalUsd(processingFeeCents)}</span>
+        </div>
         <Separator />
         <div className="flex items-center justify-between">
           <span className="font-semibold text-lg">Total due</span>
@@ -216,7 +220,16 @@ function PayPageContent() {
     let active = true
     attempt.current.promise.then(
       (result) => {
-        if (active) setInitialization({ key: paymentKey, result })
+        if (!active) return
+        if (!isValidRentalCardQuote(subtotal, result)) {
+          setInitialization({
+            key: paymentKey,
+            error:
+              "Payment totals and card processing fee could not be verified. Refresh and try again.",
+          })
+          return
+        }
+        setInitialization({ key: paymentKey, result })
       },
       (err: unknown) => {
         if (active) {
@@ -239,7 +252,7 @@ function PayPageContent() {
 
   if (!reservationId) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <h2 className="mb-2 font-bold text-2xl">Invalid Request</h2>
@@ -255,7 +268,7 @@ function PayPageContent() {
 
   if (!reservation) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <div className="mb-4 flex justify-center">
@@ -270,7 +283,7 @@ function PayPageContent() {
 
   if (needsReview) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="space-y-4 py-12 text-center">
             <h2 className="font-bold text-2xl">Payment received; booking needs review</h2>
@@ -294,7 +307,7 @@ function PayPageContent() {
 
   if (reservation.status !== "approved") {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <h2 className="mb-2 font-bold text-2xl">Payment Not Available</h2>
@@ -318,7 +331,7 @@ function PayPageContent() {
 
   if (current?.terminalAttempt) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="space-y-4 py-12 text-center">
             <h2 className="font-bold text-2xl">A new rental request is needed</h2>
@@ -362,8 +375,8 @@ function PayPageContent() {
     : null
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8">
-      <h1 className="mb-8 font-bold text-4xl">Complete Payment</h1>
+    <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <h1 className="mb-8 break-words font-bold text-3xl sm:text-4xl">Complete Payment</h1>
 
       {timeRemaining && (
         <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/50">
@@ -377,8 +390,8 @@ function PayPageContent() {
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-5">
-        <div className="space-y-6 lg:col-span-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-5 lg:gap-8">
+        <div className="min-w-0 space-y-6 lg:col-span-3">
           <Card>
             <CardHeader>
               <CardTitle>Reservation Summary</CardTitle>
@@ -387,7 +400,7 @@ function PayPageContent() {
               {vehicle && (
                 <div className="flex gap-4">
                   {primaryImage && primaryImage.trim() !== "" ? (
-                    <div className="relative h-24 w-40 shrink-0 overflow-hidden rounded-lg">
+                    <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-lg sm:h-24 sm:w-40">
                       <Image
                         alt={formatVehicleTitle(vehicle)}
                         className="object-cover"
@@ -397,7 +410,7 @@ function PayPageContent() {
                       />
                     </div>
                   ) : null}
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <h3 className="font-semibold text-lg">{formatVehicleTitle(vehicle)}</h3>
                     {vehicle.address && (
                       <p className="flex items-center gap-1 text-muted-foreground text-sm">
@@ -505,20 +518,24 @@ function PayPageContent() {
           </Card>
         </div>
 
-        <div className="lg:col-span-2">
-          <Card className="sticky top-20">
+        <div className="min-w-0 lg:col-span-2">
+          <Card className="lg:sticky lg:top-24">
             <CardHeader>
               <CardTitle>Order Summary</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <RentalQuoteSummary quote={reservation} />
-                {processingFeeCents > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Card processing fee</span>
-                    <span>{formatRentalUsd(processingFeeCents)}</span>
-                  </div>
-                )}
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">Card processing fee</span>
+                  <span>
+                    {clientSecret
+                      ? formatRentalUsd(processingFeeCents)
+                      : error
+                        ? "Unavailable"
+                        : "Calculating…"}
+                  </span>
+                </div>
                 <div className="flex justify-between">
                   <span className="font-semibold">Total due</span>
                   <span className="font-bold text-lg">
@@ -566,7 +583,7 @@ export default function PayPage() {
   return (
     <Suspense
       fallback={
-        <div className="container mx-auto max-w-4xl px-4 py-8">
+        <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
           <div className="flex min-h-[60vh] items-center justify-center">
             <div className="text-center">
               <div className="mb-4 flex justify-center">

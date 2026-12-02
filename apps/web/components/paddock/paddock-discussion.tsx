@@ -6,10 +6,13 @@ import { Textarea } from "@workspace/ui/components/textarea"
 import { useMutation, useQuery } from "convex/react"
 import Link from "next/link"
 import { Fragment, useState } from "react"
+import { PaddockAttachmentCard } from "@/components/paddock/paddock-attachment"
 import { PublicAuthorLink } from "@/components/paddock/public-author-link"
 import { PageHeader, PageShell } from "@/components/page-layout"
 import { useAccountActivity, useAccountAuth } from "@/hooks/useAccountAuth"
 import { api, type Id } from "@/lib/convex"
+import { gridSeatsEnabled } from "@/lib/grid-rollout"
+import { paddockConnectionsEnabled } from "@/lib/paddock-rollout"
 
 export function PaddockDiscussion({ postId }: { postId: string }) {
   // The key discards a draft and pending callbacks when navigating to another post.
@@ -17,7 +20,12 @@ export function PaddockDiscussion({ postId }: { postId: string }) {
 }
 
 function DiscussionContent({ postId }: { postId: Id<"posts"> }) {
-  const post = useQuery(api.posts.getPost, { postId })
+  const post = useQuery(api.posts.getPost, {
+    postId,
+    ...(gridSeatsEnabled() && paddockConnectionsEnabled()
+      ? { includeSeatAnnouncements: true }
+      : {}),
+  })
   const comments = useQuery(api.posts.listComments, post ? { postId } : "skip")
   const auth = useAccountAuth()
 
@@ -41,6 +49,9 @@ function DiscussionContent({ postId }: { postId: Id<"posts"> }) {
             <CardContent className="space-y-3 p-4 sm:p-6">
               <PublicAuthorLink author={post.author} />
               <p className="whitespace-pre-wrap break-words leading-relaxed">{post.content}</p>
+              {post.attachments?.map((attachment) => (
+                <PaddockAttachmentCard attachment={attachment} key={attachment.id} />
+              ))}
               <p className="text-muted-foreground text-xs">
                 {new Date(post.createdAt).toLocaleString()}
               </p>

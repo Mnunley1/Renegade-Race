@@ -16,7 +16,7 @@ export function AccountAuthBoundary({
 }) {
   const auth = useAccountAuth()
   if (auth.isReady && auth.user) {
-    // Query subscriptions, drafts, selections and pending callbacks belong to one session.
+    // Query subscriptions, drafts, selections and pending callbacks belong to one user, session and organization context.
     return <Fragment key={auth.accountKey}>{children(auth.user)}</Fragment>
   }
   let content: ReactNode

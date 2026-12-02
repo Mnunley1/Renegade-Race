@@ -21,13 +21,18 @@ import {
 } from "@workspace/ui/components/select"
 import { Separator } from "@workspace/ui/components/separator"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { useMutation } from "convex/react"
+import { useAction, useMutation, useQuery } from "convex/react"
 import { ArrowLeft, Check, Loader2, Plus, Upload, X } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import {
+  TeamOrganizationSignup,
+  teamOrganizationsEnabled,
+} from "@/components/grid/team-organization"
 import Image from "@/components/public-image"
+import { useAccountActivity } from "@/hooks/useAccountAuth"
 import {
   MAX_FILE_SIZE_BYTES,
   RACING_TYPES,
@@ -48,9 +53,34 @@ import { r2Url } from "@/lib/r2-url"
 const COMMON_SPECIALTIES = [...REAL_WORLD_CATEGORIES, "Cup Series", ...SIM_RACING_CATEGORIES]
 
 export default function CreateTeamProfilePage() {
+  return (
+    <Suspense fallback={<p>Loading team profile…</p>}>
+      <TeamProfileRoute />
+    </Suspense>
+  )
+}
+
+function TeamProfileRoute() {
+  const params = useSearchParams()
+  return <TeamProfileForm key={params.get("edit") || "new"} />
+}
+
+function TeamProfileForm() {
   const router = useRouter()
   const pathname = usePathname()
-  const { isSignedIn, isLoaded: userLoaded } = useUser()
+  const { user, isSignedIn, isLoaded: userLoaded } = useUser()
+  const active = useAccountActivity()
+  const searchParams = useSearchParams()
+  const editId = searchParams.get("edit") as import("@/lib/convex").Id<"teams"> | null
+  const existing = useQuery(api.teams.getById, editId ? { teamId: editId } : "skip")
+  const organizations = teamOrganizationsEnabled()
+  const capabilities = useQuery(
+    api.teamOrganizations.capabilities,
+    organizations && isSignedIn && editId ? { teamId: editId } : "skip"
+  )
+  const [linkOrganization, setLinkOrganization] = useState(false)
+  const verifyOrganization = useAction(api.teamOrganizations.verifyActiveOrganization)
+  const updateTeam = useMutation(api.teams.update)
   const uploadFile = useUploadFile(api.r2)
   const [logoR2Key, setLogoR2Key] = useState<string>("")
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
@@ -81,6 +111,34 @@ export default function CreateTeamProfilePage() {
 
   const createTeam = useMutation(api.teams.create)
 
+  const initializedTeam = useRef<string | null>(null)
+  useEffect(() => {
+    if (!(editId && existing) || initializedTeam.current === editId) return
+    initializedTeam.current = editId
+    setLogoR2Key(existing.logoR2Key || "")
+    setFormData({
+      name: existing.name,
+      description: existing.description,
+      location: existing.location,
+      racingType: existing.racingType || "",
+      simRacingPlatforms: existing.simRacingPlatforms || [],
+      specialties: existing.specialties,
+      availableSeats: existing.availableSeats,
+      requirements: existing.requirements,
+      contactInfo: {
+        phone: existing.contactInfo.phone || "",
+        email: existing.contactInfo.email || "",
+        website: existing.contactInfo.website || "",
+      },
+      socialLinks: {
+        instagram: existing.socialLinks?.instagram || "",
+        twitter: existing.socialLinks?.twitter || "",
+        facebook: existing.socialLinks?.facebook || "",
+        linkedin: existing.socialLinks?.linkedin || "",
+      },
+    })
+  }, [editId, existing])
+
   // Redirect to sign-in if not authenticated
   useEffect(() => {
     if (userLoaded && !isSignedIn) {
@@ -95,7 +153,7 @@ export default function CreateTeamProfilePage() {
     setIsSubmitting(true)
 
     try {
-      await createTeam({
+      const payload = {
         name: formData.name,
         description: formData.description,
         logoR2Key: logoR2Key || undefined,
@@ -119,11 +177,23 @@ export default function CreateTeamProfilePage() {
           facebook: formData.socialLinks.facebook || undefined,
           linkedin: formData.socialLinks.linkedin || undefined,
         },
-      })
-
-      // Redirect to motorsports page after successful creation
-      router.push("/motorsports/teams")
+      }
+      let teamId = editId
+      if (editId) {
+        await updateTeam({ ...payload, teamId: editId })
+      } else {
+        if (organizations && linkOrganization) {
+          await verifyOrganization({})
+          if (!active()) return
+        }
+        teamId = await createTeam({
+          ...payload,
+          ...(organizations && linkOrganization ? { linkOrganization: true } : {}),
+        })
+      }
+      if (active()) router.push(`/motorsports/teams/${teamId}`)
     } catch (error) {
+      if (!active()) return
       handleErrorWithContext(error, {
         action: "create team profile",
         entity: "team profile",
@@ -132,7 +202,7 @@ export default function CreateTeamProfilePage() {
         },
       })
     } finally {
-      setIsSubmitting(false)
+      if (active()) setIsSubmitting(false)
     }
   }
 
@@ -203,8 +273,9 @@ export default function CreateTeamProfilePage() {
     setIsUploadingLogo(true)
     try {
       const key = await uploadFile(file)
-      setLogoR2Key(key)
+      if (active()) setLogoR2Key(key)
     } catch (error) {
+      if (!active()) return
       handleErrorWithContext(error, {
         action: "upload team logo",
         customMessages: {
@@ -213,7 +284,7 @@ export default function CreateTeamProfilePage() {
         },
       })
     } finally {
-      setIsUploadingLogo(false)
+      if (active()) setIsUploadingLogo(false)
     }
   }
 
@@ -250,6 +321,18 @@ export default function CreateTeamProfilePage() {
     return null
   }
 
+  if (editId && existing === undefined) return <p className="p-8">Loading team profile…</p>
+  if (
+    editId &&
+    (!existing || (organizations ? !capabilities?.canManage : existing.ownerId !== user?.id))
+  ) {
+    return (
+      <p className="p-8" role="alert">
+        You do not have access to edit this team. Select the correct team workspace and try again.
+      </p>
+    )
+  }
+
   return (
     <div className="container mx-auto max-w-4xl px-4 py-8">
       <Link href="/motorsports/teams">
@@ -260,12 +343,17 @@ export default function CreateTeamProfilePage() {
       </Link>
 
       <div className="mb-8">
-        <h1 className="mb-2 font-bold text-3xl">Create Team Profile</h1>
+        <h1 className="mb-2 font-bold text-3xl">
+          {editId ? "Edit Team Profile" : "Create Team Profile"}
+        </h1>
         <p className="text-muted-foreground">Create your racing team profile to find drivers</p>
       </div>
 
       <form onSubmit={handleSubmit}>
         <div className="space-y-6">
+          {organizations && !editId && (
+            <TeamOrganizationSignup checked={linkOrganization} onChange={setLinkOrganization} />
+          )}
           {/* Basic Information */}
           <Card>
             <CardHeader>
@@ -674,7 +762,7 @@ export default function CreateTeamProfilePage() {
               </Button>
             </Link>
             <Button disabled={isSubmitting} size="lg" type="submit">
-              {isSubmitting ? "Creating Team..." : "Create Team Profile"}
+              {isSubmitting ? "Saving Team…" : editId ? "Save Team Profile" : "Create Team Profile"}
             </Button>
           </div>
         </div>

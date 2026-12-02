@@ -1,6 +1,5 @@
 "use client"
 
-import { useUser } from "@clerk/nextjs"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
@@ -11,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@workspace/ui/components/sheet"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 import { useQuery } from "convex/react"
@@ -19,15 +19,17 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { DriverCard } from "@/components/driver-card"
+import { SeatAnnouncements } from "@/components/grid/seat-announcements"
 import { RecommendationCard } from "@/components/recommendation-card"
 import { TeamCard } from "@/components/team-card"
+import { useAccountAuth } from "@/hooks/useAccountAuth"
 import { useDebounce } from "@/hooks/useDebounce"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
 
 const ITEMS_PER_PAGE = 9
 
-type View = "teams" | "drivers"
+type View = "teams" | "drivers" | "seats"
 
 const RACING_TYPES = [
   { value: "all", label: "All racing" },
@@ -52,12 +54,13 @@ const SEAT_OPTIONS = [
 ]
 
 export default function MotorsportsPage() {
-  const { user } = useUser()
+  const auth = useAccountAuth()
+  const user = auth.isReady ? auth.user : null
   const router = useRouter()
   const searchParams = useSearchParams()
 
   // Role detection
-  const driverProfile = useQuery(api.driverProfiles.getByUser)
+  const driverProfile = useQuery(api.driverProfiles.getByUser, auth.isReady ? {} : "skip")
   const teamMembership = useQuery(api.teamMembers.getByUser, user ? {} : "skip")
   const isDriver = Array.isArray(driverProfile) ? driverProfile.length > 0 : Boolean(driverProfile)
   const isTeam = Array.isArray(teamMembership) ? teamMembership.length > 0 : Boolean(teamMembership)
@@ -66,16 +69,26 @@ export default function MotorsportsPage() {
     : undefined
 
   // View (segmented toggle) — defaults by role, overridable via ?view= or click
-  const urlView = searchParams.get("view") as View | null
+  const rawView = searchParams.get("view")
+  const urlView: View | null =
+    rawView === "teams" || rawView === "drivers" || rawView === "seats" ? rawView : null
   const [view, setView] = useState<View>(urlView ?? "teams")
   const didInitView = useRef(urlView !== null)
   useEffect(() => {
     if (didInitView.current) return
-    if (driverProfile === undefined || teamMembership === undefined) return
+    if (!auth.isReady || driverProfile === undefined || teamMembership === undefined) return
     didInitView.current = true
     if (isTeam && !isDriver) setView("drivers")
     else setView("teams")
-  }, [driverProfile, teamMembership, isDriver, isTeam])
+  }, [driverProfile, teamMembership, isDriver, isTeam, auth.isReady])
+  useEffect(() => {
+    if (urlView) {
+      setView(urlView)
+      didInitView.current = true
+    } else if (didInitView.current) {
+      setView(isTeam && !isDriver ? "drivers" : "teams")
+    }
+  }, [urlView, isTeam, isDriver])
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("")
@@ -199,8 +212,94 @@ export default function MotorsportsPage() {
   }
   const roleSubtitle = getRoleSubtitle()
 
+  const renderFilters = () => (
+    <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="relative flex-1">
+        <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          className="pr-9 pl-10"
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={view === "teams" ? "Search teams…" : "Search drivers…"}
+          value={searchQuery}
+        />
+        {searchQuery && (
+          <button
+            aria-label="Clear search"
+            className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            onClick={() => setSearchQuery("")}
+            type="button"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Select onValueChange={setRacingTypeFilter} value={racingTypeFilter}>
+          <SelectTrigger className="w-[150px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {RACING_TYPES.map((t) => (
+              <SelectItem key={t.value} value={t.value}>
+                {t.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {view === "drivers" ? (
+          <Select onValueChange={setExperienceFilter} value={experienceFilter}>
+            <SelectTrigger className="w-[160px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {EXPERIENCE_LEVELS.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <Select onValueChange={setMinSeatsFilter} value={minSeatsFilter}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SEAT_OPTIONS.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {locationOptions.length > 0 && (
+          <Select onValueChange={setLocationFilter} value={locationFilter}>
+            <SelectTrigger className="w-[160px]">
+              <SelectValue placeholder="Location" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All locations</SelectItem>
+              {locationOptions.map((loc) => (
+                <SelectItem key={loc} value={loc}>
+                  {loc}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {hasActiveFilters && (
+          <Button onClick={clearFilters} size="sm" variant="ghost">
+            <X className="mr-1 size-3" />
+            Clear
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto min-w-0 px-4 py-8">
       {/* Header */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
@@ -233,7 +332,7 @@ export default function MotorsportsPage() {
                 Create a profile to appear in search and unlock personalized matches.
               </p>
             </div>
-            <div className="flex shrink-0 gap-3">
+            <div className="flex w-full flex-wrap gap-3 sm:w-auto">
               <Button asChild>
                 <Link href="/motorsports/profile/driver">
                   <User className="mr-2 size-4" />
@@ -252,10 +351,10 @@ export default function MotorsportsPage() {
       )}
 
       {/* Personalized matches */}
-      {recommendations && recommendations.length > 0 && (
+      {view !== "seats" && recommendations && recommendations.length > 0 && (
         <section className="mb-10">
           <h2 className="mb-4 font-semibold text-xl tracking-tight">Top matches for you</h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {recommendations.slice(0, 3).map((rec: any) => (
               <RecommendationCard
                 availableSeats={rec.availableSeats}
@@ -274,7 +373,7 @@ export default function MotorsportsPage() {
       )}
 
       {/* Segmented toggle */}
-      <div className="mb-6 inline-flex rounded-full border bg-muted/50 p-1">
+      <div className="mb-6 flex w-fit max-w-full flex-wrap rounded-full border bg-muted/50 p-1">
         <button
           className={cn(
             "flex items-center gap-2 rounded-full px-5 py-2 font-medium text-sm transition-colors",
@@ -303,182 +402,126 @@ export default function MotorsportsPage() {
           Drivers
           {driversData && <span className="text-muted-foreground text-xs">({drivers.length})</span>}
         </button>
+        <button
+          aria-pressed={view === "seats"}
+          className={cn(
+            "min-h-11 rounded-full px-4 py-2 font-medium text-sm",
+            view === "seats" && "bg-background text-primary shadow-sm"
+          )}
+          onClick={() => switchView("seats")}
+          type="button"
+        >
+          Open Seats
+        </button>
       </div>
-
-      {/* Search + filters */}
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="pr-9 pl-10"
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={view === "teams" ? "Search teams…" : "Search drivers…"}
-            value={searchQuery}
-          />
-          {searchQuery && (
-            <button
-              aria-label="Clear search"
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              onClick={() => setSearchQuery("")}
-              type="button"
-            >
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Select onValueChange={setRacingTypeFilter} value={racingTypeFilter}>
-            <SelectTrigger className="w-[150px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {RACING_TYPES.map((t) => (
-                <SelectItem key={t.value} value={t.value}>
-                  {t.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {view === "drivers" ? (
-            <Select onValueChange={setExperienceFilter} value={experienceFilter}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EXPERIENCE_LEVELS.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <Select onValueChange={setMinSeatsFilter} value={minSeatsFilter}>
-              <SelectTrigger className="w-[150px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SEAT_OPTIONS.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {locationOptions.length > 0 && (
-            <Select onValueChange={setLocationFilter} value={locationFilter}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Location" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All locations</SelectItem>
-                {locationOptions.map((loc) => (
-                  <SelectItem key={loc} value={loc}>
-                    {loc}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {hasActiveFilters && (
-            <Button onClick={clearFilters} size="sm" variant="ghost">
-              <X className="mr-1 size-3" />
-              Clear
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Results */}
-      {isLoading ? (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i}>
-              <CardContent className="space-y-4 p-5">
-                <div className="flex items-start gap-4">
-                  <Skeleton className="size-24 rounded-full" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-5 w-32" />
-                    <Skeleton className="h-4 w-24" />
-                  </div>
-                </div>
-                <Skeleton className="h-4 w-full" />
-                <div className="flex gap-2">
-                  <Skeleton className="h-6 w-20" />
-                  <Skeleton className="h-6 w-24" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : activeList.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <p className="mb-2 font-semibold text-lg">
-              No {view} found{hasActiveFilters ? " for these filters" : " yet"}
-            </p>
-            <p className="mb-4 max-w-md text-muted-foreground text-sm">
-              {hasActiveFilters
-                ? "Try adjusting or clearing your filters to see more."
-                : `Be the first ${view === "teams" ? "team" : "driver"} to join the network.`}
-            </p>
-            {hasActiveFilters ? (
-              <Button onClick={clearFilters} variant="outline">
-                Clear filters
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link href={`/motorsports/profile/${view === "teams" ? "team" : "driver"}`}>
-                  Create a profile
-                </Link>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+      {view === "seats" ? (
+        <SeatAnnouncements />
       ) : (
         <>
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {view === "teams"
-              ? paginated.map((team: any) => (
-                  <TeamCard
-                    availableSeats={team.availableSeats}
-                    id={team._id}
-                    key={team._id}
-                    location={team.location}
-                    logoR2Key={team.logoR2Key}
-                    logoUrl={team.logoUrl}
-                    name={team.name}
-                    racingType={team.racingType}
-                    requirements={team.requirements}
-                    simRacingPlatforms={team.simRacingPlatforms}
-                    specialties={team.specialties}
-                  />
-                ))
-              : paginated.map((driver: any) => (
-                  <DriverCard
-                    avatarUrl={driver.avatarUrl || driver.user?.avatarUrl}
-                    bio={driver.bio}
-                    experience={driver.experience}
-                    headline={driver.headline}
-                    id={driver._id}
-                    key={driver._id}
-                    licenses={driver.licenses}
-                    location={driver.location}
-                    name={driver.user?.name || "Unknown Driver"}
-                    preferredCategories={driver.preferredCategories}
-                    racingType={driver.racingType}
-                    simRacingPlatforms={driver.simRacingPlatforms}
-                    simRacingRating={driver.simRacingRating}
-                  />
-                ))}
-          </div>
-          {paginated.length < activeList.length && (
-            <div className="flex justify-center pt-8">
-              <Button onClick={() => setPage((p) => p + 1)} variant="outline">
-                Load more ({activeList.length - paginated.length} remaining)
+          <div className="hidden lg:block">{renderFilters()}</div>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button className="mb-5 min-h-11 lg:hidden" variant="outline">
+                Search & filters
               </Button>
+            </SheetTrigger>
+            <SheetContent className="w-[min(24rem,100vw)] overflow-y-auto" side="left">
+              <SheetTitle>Search & filters</SheetTitle>
+              <div className="mt-6">{renderFilters()}</div>
+            </SheetContent>
+          </Sheet>
+
+          {/* Results */}
+          {isLoading ? (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="space-y-4 p-5">
+                    <div className="flex items-start gap-4">
+                      <Skeleton className="size-24 rounded-full" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-5 w-32" />
+                        <Skeleton className="h-4 w-24" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-4 w-full" />
+                    <div className="flex gap-2">
+                      <Skeleton className="h-6 w-20" />
+                      <Skeleton className="h-6 w-24" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
+          ) : activeList.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+                <p className="mb-2 font-semibold text-lg">
+                  No {view} found{hasActiveFilters ? " for these filters" : " yet"}
+                </p>
+                <p className="mb-4 max-w-md text-muted-foreground text-sm">
+                  {hasActiveFilters
+                    ? "Try adjusting or clearing your filters to see more."
+                    : `Be the first ${view === "teams" ? "team" : "driver"} to join the network.`}
+                </p>
+                {hasActiveFilters ? (
+                  <Button onClick={clearFilters} variant="outline">
+                    Clear filters
+                  </Button>
+                ) : (
+                  <Button asChild>
+                    <Link href={`/motorsports/profile/${view === "teams" ? "team" : "driver"}`}>
+                      Create a profile
+                    </Link>
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                {view === "teams"
+                  ? paginated.map((team: any) => (
+                      <TeamCard
+                        availableSeats={team.availableSeats}
+                        id={team._id}
+                        key={team._id}
+                        location={team.location}
+                        logoR2Key={team.logoR2Key}
+                        logoUrl={team.logoUrl}
+                        name={team.name}
+                        racingType={team.racingType}
+                        requirements={team.requirements}
+                        simRacingPlatforms={team.simRacingPlatforms}
+                        specialties={team.specialties}
+                      />
+                    ))
+                  : paginated.map((driver: any) => (
+                      <DriverCard
+                        avatarUrl={driver.avatarUrl || driver.user?.avatarUrl}
+                        bio={driver.bio}
+                        experience={driver.experience}
+                        headline={driver.headline}
+                        id={driver._id}
+                        key={driver._id}
+                        licenses={driver.licenses}
+                        location={driver.location}
+                        name={driver.user?.name || "Unknown Driver"}
+                        preferredCategories={driver.preferredCategories}
+                        racingType={driver.racingType}
+                        simRacingPlatforms={driver.simRacingPlatforms}
+                        simRacingRating={driver.simRacingRating}
+                      />
+                    ))}
+              </div>
+              {paginated.length < activeList.length && (
+                <div className="flex justify-center pt-8">
+                  <Button onClick={() => setPage((p) => p + 1)} variant="outline">
+                    Load more ({activeList.length - paginated.length} remaining)
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

@@ -46,6 +46,7 @@ interface ChatHeaderProps {
   bookingHref?: string | null
   reservation?: ReservationInfo | null
   coachProfile?: CoachProfileInfo | null
+  seatAnnouncementId?: string | null
   isPending: boolean
   onArchive: () => void
   onDelete: () => void
@@ -59,6 +60,7 @@ export function ChatHeader({
   bookingHref,
   reservation,
   coachProfile,
+  seatAnnouncementId,
   isPending,
   onArchive,
   onDelete,
@@ -69,6 +71,16 @@ export function ChatHeader({
   const dateRange = formatBookingDateRange(reservation?.startDate, reservation?.endDate)
 
   const subtitle = (() => {
+    if (seatAnnouncementId) {
+      return (
+        <Link
+          className="underline-offset-2 hover:underline"
+          href={`/motorsports/seats/${seatAnnouncementId}`}
+        >
+          Open seat inquiry · view announcement
+        </Link>
+      )
+    }
     if (coachProfile) {
       return (
         <Link className="underline-offset-2 hover:underline" href={`/coaches/${coachProfile._id}`}>

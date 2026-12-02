@@ -315,15 +315,17 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
 
                   const avatarUrl = r2Url(otherUser?.profileImageR2Key) ?? otherUser?.profileImage
                   const statusMeta = getReservationStatusMeta(conversation.reservation?.status)
-                  const contextLabel = conversation.vehicle
-                    ? formatVehicleTitle(conversation.vehicle)
-                    : conversation.coachProfile
-                      ? "Coaching"
-                      : conversation.team
-                        ? `Team: ${conversation.team.name}`
-                        : conversation.driverProfile
-                          ? "Driver conversation"
-                          : "Conversation"
+                  const contextLabel = conversation.seatAnnouncementId
+                    ? `Open seat inquiry${conversation.team?.name ? ` · ${conversation.team.name}` : ""}`
+                    : conversation.vehicle
+                      ? formatVehicleTitle(conversation.vehicle)
+                      : conversation.coachProfile
+                        ? "Coaching"
+                        : conversation.team
+                          ? `Team: ${conversation.team.name}`
+                          : conversation.driverProfile
+                            ? "Driver conversation"
+                            : "Conversation"
 
                   const conversationContent = (
                     <div className="flex items-start space-x-3">
