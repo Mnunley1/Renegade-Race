@@ -193,6 +193,16 @@ export const deleteTeam = mutation({
     if (team.clerkOrganizationId) {
       throw new Error("Organization-linked teams must be deactivated to preserve team history")
     }
+    const financial = await ctx.db
+      .query("seatFinancialAssociations")
+      .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
+      .first()
+    const bookings = await ctx.db
+      .query("seatBookings")
+      .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
+      .first()
+    if (financial || bookings)
+      throw new Error("Deactivate this team to preserve paid-seat financial history")
     await ctx.db.delete(args.teamId)
     return true
   },

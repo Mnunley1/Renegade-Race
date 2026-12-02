@@ -1,3 +1,4 @@
+import { requireSeatSeller } from "./seatAuthorization"
 import { isEnduranceRaceEvent } from "./seatHelpers"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
@@ -13,7 +14,7 @@ import {
   getOfferingInventory,
   omitHostUserId,
   requireIdentity,
-  requireTeamManager,
+  requireFinancialTeamManager,
   toPublicTeamListing,
 } from "./seatHelpers"
 
@@ -49,7 +50,8 @@ export const create = mutation({
     if (!teamCar.isActive) {
       throwError(ErrorCode.INVALID_STATUS, "Team car is not active")
     }
-    await requireTeamManager(ctx, teamCar.teamId, identity.subject)
+    await requireFinancialTeamManager(ctx, teamCar.teamId, identity.subject)
+    await requireSeatSeller(ctx, teamCar.teamId, teamCar.hostUserId)
 
     const event = await ctx.db.get(teamCar.raceEventId)
     if (!(isEnduranceRaceEvent(event) && event.isActive)) {
@@ -116,7 +118,8 @@ export const update = mutation({
     if (!offering) {
       throwError(ErrorCode.NOT_FOUND, "Seat offering not found")
     }
-    await requireTeamManager(ctx, offering.teamId, identity.subject)
+    await requireFinancialTeamManager(ctx, offering.teamId, identity.subject)
+    await requireSeatSeller(ctx, offering.teamId, offering.hostUserId)
 
     await rateLimiter.limit(ctx, "updateVehicle", {
       key: identity.subject,
@@ -252,7 +255,7 @@ export const listByTeam = query({
     let canManage = false
     if (args.includeInactive) {
       const identity = await requireIdentity(ctx)
-      await requireTeamManager(ctx, args.teamId, identity.subject)
+      await requireFinancialTeamManager(ctx, args.teamId, identity.subject)
       canManage = true
     }
     if (!(team.isActive || canManage)) return []

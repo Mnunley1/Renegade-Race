@@ -71,6 +71,7 @@ import type * as returnEvidence from "../returnEvidence.js";
 import type * as reviewStats from "../reviewStats.js";
 import type * as reviews from "../reviews.js";
 import type * as sanitize from "../sanitize.js";
+import type * as seatAuthorization from "../seatAuthorization.js";
 import type * as seatBookings from "../seatBookings.js";
 import type * as seatHelpers from "../seatHelpers.js";
 import type * as seatOfferings from "../seatOfferings.js";
@@ -172,6 +173,7 @@ declare const fullApi: ApiFromModules<{
   reviewStats: typeof reviewStats;
   reviews: typeof reviews;
   sanitize: typeof sanitize;
+  seatAuthorization: typeof seatAuthorization;
   seatBookings: typeof seatBookings;
   seatHelpers: typeof seatHelpers;
   seatOfferings: typeof seatOfferings;

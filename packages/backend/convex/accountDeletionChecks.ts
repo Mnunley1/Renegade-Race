@@ -108,6 +108,17 @@ export async function additionalDeletionBlockers(ctx: QueryCtx, subject: string)
     )
   )
     reasons.push("Active seat bookings or payments must be resolved before deleting your account.")
+  // Keep the verified seller identity while it owns the paid-seat business. Delegate
+  // grants confer no seller liability; removing an org member must remain possible.
+  const seatSeller = await ctx.db
+    .query("seatFinancialAssociations")
+    .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+    .filter((q) => q.eq(q.field("retiredAt"), undefined))
+    .first()
+  if (seatSeller)
+    reasons.push(
+      "Resolve your paid-seat seller association with support before deleting your account."
+    )
   const damage = [
     ...(await ctx.db
       .query("damageInvoices")

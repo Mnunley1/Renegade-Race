@@ -562,6 +562,44 @@ export default defineSchema({
     .index("by_racing_type", ["racingType"])
     .index("by_organization", ["clerkOrganizationId"]),
 
+  // Explicit verified paid-seat seller identity. No owner/roster auto-migration.
+  seatFinancialAssociations: defineTable({
+    teamId: v.id("teams"),
+    sellerId: v.string(),
+    stripeAccountId: v.string(),
+    legalSellerName: v.string(),
+    teamOwnerId: v.string(),
+    organizationId: v.optional(v.string()),
+    sellerMembershipId: v.optional(v.string()),
+    operatorId: v.string(),
+    evidenceRef: v.string(),
+    consentRef: v.string(),
+    verifiedStripeOwnerId: v.string(),
+    createdAt: v.number(),
+    retiredAt: v.optional(v.number()),
+    retirementEvidenceRef: v.optional(v.string()),
+  })
+    .index("by_team", ["teamId"])
+    .index("by_seller", ["sellerId"]),
+
+  seatFinancialGrants: defineTable({
+    teamId: v.id("teams"),
+    userId: v.string(),
+    associationId: v.id("seatFinancialAssociations"),
+    membershipId: v.string(),
+    manage: v.boolean(),
+    sign: v.boolean(),
+    grantedBy: v.string(),
+    evidenceRef: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    revokedAt: v.optional(v.number()),
+    revocationReason: v.optional(v.string()),
+  })
+    .index("by_team_user", ["teamId", "userId"])
+    .index("by_user", ["userId"])
+    .index("by_team", ["teamId"]),
+
   teamOrganizations: defineTable({
     organizationId: v.string(),
     deleted: v.boolean(),
