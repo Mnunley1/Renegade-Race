@@ -138,15 +138,26 @@ export async function requireSeatCapability(
   const identity = await ctx.auth.getUserIdentity()
   if (!identity || identity.subject !== userId)
     throwError(ErrorCode.AUTH_REQUIRED, "Not authenticated")
+  const result = await requireCurrentSeatAuthority(ctx, teamId, userId, capability)
+  if (result.team.clerkOrganizationId && identity.org_id !== result.team.clerkOrganizationId) {
+    throwError(ErrorCode.FORBIDDEN, "Select the verified paid-seat team organization")
+  }
+  return result
+}
+
+/** Fresh stored authority for server-side validity checks; does not authenticate a caller. */
+export async function requireCurrentSeatAuthority(
+  ctx: QueryCtx,
+  teamId: Id<"teams">,
+  userId: string,
+  capability: SeatCapability
+) {
   await requireSeatAccountAvailable(ctx, userId)
   const association = await financialAssociation(ctx, teamId)
   if (!association)
     throwError(ErrorCode.FORBIDDEN, "A verified paid-seat seller association is required")
   const verified = await requireSeatSeller(ctx, teamId, association.sellerId)
   const { team } = verified
-  if (team.clerkOrganizationId && identity.org_id !== team.clerkOrganizationId) {
-    throwError(ErrorCode.FORBIDDEN, "Select the verified paid-seat team organization")
-  }
   const member = await membership(ctx, team, userId)
   if (userId === association.sellerId) return { ...verified, role: "seller" as const }
   const grant = await ctx.db
@@ -162,7 +173,7 @@ export async function requireSeatCapability(
   ) {
     throwError(ErrorCode.FORBIDDEN, "Explicit paid-seat financial authority is required")
   }
-  return { ...verified, role: "delegate" as const }
+  return { ...verified, role: "delegate" as const, grant }
 }
 
 export async function isSeatCapability(
@@ -311,6 +322,20 @@ export const retireSeller = internalMutation({
     const association = await financialAssociation(ctx, args.teamId)
     if (!association) throwError(ErrorCode.NOT_FOUND, "Paid-seat seller association not found")
     if (association.retiredAt !== undefined) return association._id
+    const listings = await ctx.db
+      .query("paidSeatListings")
+      .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
+      .collect()
+    const offers = await ctx.db
+      .query("paidSeatOffers")
+      .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
+      .collect()
+    if (
+      listings.some((l) => l.status !== "closed") ||
+      offers.some((o) => o.status === "proposed")
+    ) {
+      throw new Error("Close paid-seat listings and withdraw open offers before seller retirement")
+    }
     const [offerings, bookings] = await Promise.all([
       ctx.db
         .query("seatOfferings")
@@ -405,6 +430,7 @@ export const grantCapabilities = mutation({
       manage: args.manage,
       sign: args.sign,
       grantedBy: identity.subject,
+      revision: (previous?.revision ?? 0) + 1,
       evidenceRef: args.evidenceRef,
       updatedAt: now,
       revokedAt: undefined,
@@ -446,6 +472,7 @@ export const revokeCapabilities = mutation({
     if (!grant || grant.revokedAt !== undefined) return
     await ctx.db.patch(grant._id, {
       revokedAt: Date.now(),
+      revision: (grant.revision ?? 0) + 1,
       revocationReason: args.reason,
       updatedAt: Date.now(),
     })
