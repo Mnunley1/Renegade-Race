@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   key: "first",
   query: vi.fn(),
   mutate: vi.fn(),
+  approve: vi.fn(),
   workspace: {} as Record<string, unknown>,
   detail: {} as Record<string, unknown>,
   catalog: [] as Record<string, unknown>[],
@@ -37,7 +38,8 @@ vi.mock("convex/react", () => ({
     if (name === "paidSeatOffers:get") return state.detail
     throw new Error(name)
   },
-  useMutation: () => state.mutate,
+  useMutation: (fn: Parameters<typeof getFunctionName>[0]) =>
+    getFunctionName(fn) === "paidSeatInventory:approve" ? state.approve : state.mutate,
 }))
 const terms = {
   title: "Endurance seat",
@@ -67,6 +69,7 @@ beforeEach(() => {
   state.key = "first"
   state.query.mockClear()
   state.mutate.mockReset().mockResolvedValue({ offerId: "offer" })
+  state.approve.mockReset().mockResolvedValue({ status: "held" })
   state.workspace = {
     cars: [{ _id: "car", raceEventId: "race", make: "Test", model: "Car" }],
     teamEvents: [{ _id: "event", title: "June race", date: "2099-06-01" }],
@@ -267,7 +270,7 @@ it("allows the named driver to withdraw an unpaid proposal using its current rev
   )
   expect(
     screen.getByText(
-      "Withdraws this unpaid proposal and preserves its history. No refund or payment is initiated."
+      "Withdraws this unpaid proposal, releases its inventory hold and preserves its history. No refund or payment is initiated."
     )
   ).toBeVisible()
 })
@@ -303,4 +306,83 @@ it("labels cars with their explicit endurance event to distinguish matching mode
   expect(
     screen.getByRole("option", { name: "Test Car · June race · 2099-06-01–2099-06-02" })
   ).toBeVisible()
+})
+
+it("allows only server-authorized managers to explicitly approve inventory at the current revision", async () => {
+  const view = render(<PaidSeatOfferDetail id={"offer" as Id<"paidSeatOffers">} />)
+  expect(screen.queryByRole("button", { name: "Approve seat / waitlist" })).toBeNull()
+  state.detail.canApproveInventory = true
+  view.rerender(<PaidSeatOfferDetail id={"offer" as Id<"paidSeatOffers">} />)
+  expect(state.approve).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Approve seat / waitlist" }))
+  await waitFor(() =>
+    expect(state.approve).toHaveBeenCalledWith({ offerId: "offer", expectedRevision: 2 })
+  )
+  expect(screen.queryByRole("button", { name: FINANCIAL_ACTION })).toBeNull()
+})
+it("shows a held seat and its exact event-timezone deadline without promising checkout", () => {
+  state.detail.inventory = {
+    status: "held",
+    holdsInventory: true,
+    expiresAt: Date.parse("2099-05-31T12:00:00Z"),
+  }
+  render(<PaidSeatOfferDetail id={"offer" as Id<"paidSeatOffers">} />)
+  expect(screen.getByRole("status")).toHaveTextContent("Seat held temporarily")
+  expect(screen.getByRole("status")).toHaveTextContent("May 31, 2099, 8:00 AM (America/New_York)")
+  expect(screen.getByRole("status")).toHaveTextContent("up to 48 hours, capped at event check-in")
+  expect(screen.queryByText(NO_RESERVED_SEAT)).toBeNull()
+  expect(screen.queryByRole("button", { name: FINANCIAL_ACTION })).toBeNull()
+})
+it.each([
+  ["waitlisted", "Waitlisted. No seat is reserved"],
+  ["ready", "fresh team approval is required"],
+  ["released", "Inventory released"],
+  ["expired", "Inventory window expired"],
+])("discloses %s inventory without promising a reserved seat", (status, message) => {
+  state.detail.inventory = { status, holdsInventory: false }
+  render(<PaidSeatOfferDetail id={"offer" as Id<"paidSeatOffers">} />)
+  expect(screen.getByRole("status")).toHaveTextContent(message)
+  expect(screen.queryByRole("button", { name: "Approve seat / waitlist" })).toBeNull()
+  expect(state.approve).not.toHaveBeenCalled()
+})
+it("treats an elapsed held deadline as expired without automatically mutating inventory", () => {
+  state.detail.inventory = { status: "held", holdsInventory: true, expiresAt: 1 }
+  render(<PaidSeatOfferDetail id={"offer" as Id<"paidSeatOffers">} />)
+  expect(screen.getByRole("status")).toHaveTextContent("Inventory window expired")
+  expect(screen.getByRole("status")).not.toHaveTextContent("Seat held temporarily")
+  expect(state.approve).not.toHaveBeenCalled()
+})
+it.each([
+  true,
+  false,
+])("preserves the distinction between held and released operator-review inventory (%s)", (holdsInventory) => {
+  state.detail.inventory = { status: "review", holdsInventory }
+  render(<PaidSeatOfferDetail id={"offer" as Id<"paidSeatOffers">} />)
+  expect(screen.getByRole("status")).toHaveTextContent(
+    holdsInventory ? "Inventory remains held" : "No seat is reserved"
+  )
+  expect(screen.queryByRole("button", { name: FINANCIAL_ACTION })).toBeNull()
+})
+it("lets authorized team managers approve from the issued-offer workspace", async () => {
+  const workspace = state.workspace as { offers: Record<string, unknown>[] }
+  Object.assign(workspace.offers[0]!, {
+    canApproveInventory: true,
+    canWithdraw: true,
+    inventory: { status: "ready", holdsInventory: false },
+  })
+  render(<PaidSeatOffers />)
+  fireEvent.change(screen.getByLabelText("Offer team"), { target: { value: "team" } })
+  expect(screen.getByRole("status")).toHaveTextContent("fresh team approval is required")
+  fireEvent.click(screen.getByRole("button", { name: "Approve seat / waitlist" }))
+  await waitFor(() =>
+    expect(state.approve).toHaveBeenCalledWith({ offerId: "offer", expectedRevision: 3 })
+  )
+})
+it("shows a recoverable inventory error when approval races a server-side change", async () => {
+  state.detail.canApproveInventory = true
+  state.approve.mockRejectedValueOnce(new Error("Revision changed"))
+  render(<PaidSeatOfferDetail id={"offer" as Id<"paidSeatOffers">} />)
+  fireEvent.click(screen.getByRole("button", { name: "Approve seat / waitlist" }))
+  expect(await screen.findByRole("alert")).toHaveTextContent("Reload the current revision")
+  expect(screen.getByRole("button", { name: "Approve seat / waitlist" })).toBeEnabled()
 })

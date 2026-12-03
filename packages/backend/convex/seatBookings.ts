@@ -1,3 +1,4 @@
+import { assertLegacyAdmission } from "./paidSeatInventoryRules"
 import { seatRefundSummary } from "./seatRefunds"
 import {
   isSeatCapability,
@@ -160,6 +161,7 @@ export const request = mutation({
     if (!offering) {
       throwError(ErrorCode.NOT_FOUND, "Seat offering not found")
     }
+    await assertLegacyAdmission(ctx, offering.teamCarId)
     if (!offering.isActive) {
       throwError(ErrorCode.INVALID_STATUS, "This seat offering is no longer listed")
     }
@@ -332,6 +334,7 @@ export const approve = mutation({
     if (!booking) {
       throwError(ErrorCode.NOT_FOUND, "Seat booking not found")
     }
+    await assertLegacyAdmission(ctx, booking.teamCarId)
     await requireFinancialTeamManager(ctx, booking.teamId, identity.subject)
 
     await requireSeatSeller(ctx, booking.teamId, booking.hostUserId)

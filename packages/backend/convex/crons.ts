@@ -35,4 +35,10 @@ crons.daily(
   api.webhookIdempotency.cleanupOldWebhookEvents
 )
 
+crons.interval(
+  "expire versioned paid-seat inventory",
+  { minutes: 1 },
+  internal.paidSeatInventory.sweepExpired
+)
+
 export default crons

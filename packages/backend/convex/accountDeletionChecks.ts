@@ -126,6 +126,29 @@ export async function additionalDeletionBlockers(ctx: QueryCtx, subject: string)
     reasons.push(
       "Resolve your paid-seat seller association with support before deleting your account."
     )
+  const inventoryHolds = await ctx.db
+    .query("paidSeatHolds")
+    .withIndex("by_driver", (q) => q.eq("driverId", subject))
+    .collect()
+  const captureReviews = [
+    ...(await ctx.db
+      .query("paidSeatCaptureReviews")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatCaptureReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  if (
+    inventoryHolds.some(
+      (h) => h.status === "review" || (h.status === "held" && h.expiresAt > Date.now())
+    ) ||
+    captureReviews.length
+  )
+    reasons.push(
+      "Paid-seat inventory or captured-payment review must resolve before deleting your account."
+    )
   const seatReviews = [
     ...(await ctx.db
       .query("seatSettlementReviews")
