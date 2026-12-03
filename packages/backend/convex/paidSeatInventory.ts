@@ -109,7 +109,15 @@ async function assertNoLegacyLiability(ctx: QueryCtx, teamCarId: Id<"teamCars">)
     }
   }
 }
-async function schedule(ctx: MutationCtx, holdId: Id<"paidSeatHolds">, expiresAt: number) {
+export async function scheduleHoldExpiry(
+  ctx: MutationCtx,
+  holdId: Id<"paidSeatHolds">,
+  expiresAt: number
+) {
+  // Convex limits how far into the future a function can be scheduled. Exact
+  // jobs cover actual 48-hour reservations and nearby check-in deadlines;
+  // distant waitlist deadlines are enforced by read guards and the cron sweep.
+  if (expiresAt > Date.now() + HOLD_MS) return
   await ctx.scheduler.runAt(expiresAt, internal.paidSeatInventory.expireHold, {
     holdId,
     expectedExpiresAt: expiresAt,
@@ -291,7 +299,7 @@ export const approve = mutation({
         queuedAt: now,
         createdAt: now,
       })
-    await schedule(ctx, holdId, expiresAt)
+    await scheduleHoldExpiry(ctx, holdId, expiresAt)
     await audit(ctx, holdId, canHold ? "paid_seat_approved" : "paid_seat_waitlisted", {
       actor: actor.subject,
       metadata: { expiresAt, offerVersionId: version._id },

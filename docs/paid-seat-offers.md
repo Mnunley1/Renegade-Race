@@ -93,7 +93,9 @@ Financial managers approve the exact current offer revision. The transaction
 allocates one seat or adds a nonholding waitlist row. A hold expires at the earlier
 of approval plus 48 hours and explicit event check-in. Retry never extends it.
 Server guards reject at `now >= expiresAt`, independently of scheduler latency.
-Exact scheduled expiry and a bounded minute sweep release capacity idempotently.
+Approved holds use exact scheduled expiry; the bounded minute sweep also expires
+waitlist deadlines, including dates outside the scheduler horizon. Both release
+capacity idempotently.
 The oldest eligible waitlisted driver receives a ready-for-review notice with the
 seller; a manager must approve again before inventory is held. Inquiries and
 applications never reserve capacity. Material listing edits require releasing live

@@ -8,6 +8,8 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { api, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
+import type { MutationCtx } from "./_generated/server"
+import { scheduleHoldExpiry } from "./paidSeatInventory"
 import schema from "./schema"
 import { additionalDeletionBlockers } from "./accountDeletionChecks"
 
@@ -796,6 +798,34 @@ describe("inventory migration and capture handoff safety", () => {
 })
 
 describe("recovery and race regressions", () => {
+  it("queues distant events without scheduling beyond the provider limit, while scheduling exact live hold expiry", async () => {
+    clock(Date.parse("2026-12-03T12:00:00Z"))
+    const f = await issued(),
+      second = await issue(f, f.l, "ren82_distant_waiter")
+    const held = await approve(f, f.offer)
+    expect(await approve(f, second)).toMatchObject({ status: "waitlisted", expiresAt: CHECK_IN })
+    const runAt = vi.fn((deadline: number) => {
+      if (deadline > Date.now() + 5 * 365 * 24 * 60 * 60 * 1000)
+        throw new Error("UnixTimestamp is more than five years in the future")
+      return Promise.resolve("synthetic-scheduled-id")
+    })
+    const ctx = { scheduler: { runAt } } as unknown as MutationCtx
+    const holdId = required(held.holdId),
+      expiresAt = required(held.expiresAt)
+    await expect(scheduleHoldExpiry(ctx, holdId, CHECK_IN)).resolves.toBeUndefined()
+    expect(runAt).not.toHaveBeenCalled()
+    await scheduleHoldExpiry(ctx, holdId, expiresAt)
+    expect(runAt).toHaveBeenCalledExactlyOnceWith(
+      expiresAt,
+      internal.paidSeatInventory.expireHold,
+      { holdId, expectedExpiresAt: expiresAt }
+    )
+    const jobs = await f.t.run(({ db }) => db.system.query("_scheduled_functions").collect())
+    const expiryJobs = jobs.filter((job) => job.name.includes("paidSeatInventory:expireHold"))
+    expect(expiryJobs).toHaveLength(1)
+    expect(expiryJobs[0]?.scheduledTime).toBe(expiresAt)
+  })
+
   it("keeps current approval, release and expiry usable after more than 200 terminal reservations", async () => {
     const move = clock(),
       f = await issued()
