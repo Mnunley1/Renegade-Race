@@ -1,9 +1,67 @@
 // convex/schema.ts
 import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
+import { paidSeatTerms, paidSeatContext, paidSeatQuote } from "./paidSeatValidators"
 import { refundObservation, settlementEvidence } from "./rentalSettlementValidators"
 
 export default defineSchema({
+  // Additive v1 offers cannot be used as legacy deposit/balance bookings.
+  paidSeatListings: defineTable({
+    teamId: v.id("teams"),
+    teamCarId: v.id("teamCars"),
+    raceEventId: v.id("raceEvents"),
+    teamEventId: v.id("teamEvents"),
+    associationId: v.id("seatFinancialAssociations"),
+    sellerId: v.string(),
+    status: v.union(v.literal("draft"), v.literal("published"), v.literal("closed")),
+    currentVersionId: v.optional(v.id("paidSeatListingVersions")),
+    revision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_team", ["teamId"])
+    .index("by_car", ["teamCarId"])
+    .index("by_status", ["status"]),
+  paidSeatListingVersions: defineTable({
+    listingId: v.id("paidSeatListings"),
+    revision: v.number(),
+    terms: paidSeatTerms,
+    context: paidSeatContext,
+    createdBy: v.string(),
+    createdAt: v.number(),
+  }).index("by_listing", ["listingId"]),
+  paidSeatOffers: defineTable({
+    listingId: v.id("paidSeatListings"),
+    teamId: v.id("teams"),
+    driverId: v.string(),
+    sellerId: v.string(),
+    currentVersionId: v.optional(v.id("paidSeatOfferVersions")),
+    revision: v.number(),
+    status: v.union(v.literal("proposed"), v.literal("withdrawn")),
+    conversationIds: v.array(v.id("conversations")),
+    applicationIds: v.array(v.id("teamApplications")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_listing_driver", ["listingId", "driverId"])
+    .index("by_team", ["teamId"])
+    .index("by_driver", ["driverId"]),
+  paidSeatOfferVersions: defineTable({
+    offerId: v.id("paidSeatOffers"),
+    listingVersionId: v.id("paidSeatListingVersions"),
+    revision: v.number(),
+    associationId: v.id("seatFinancialAssociations"),
+    sellerId: v.string(),
+    legalSellerName: v.string(),
+    stripeAccountId: v.string(),
+    driverId: v.string(),
+    driverAccountName: v.string(),
+    quote: paidSeatQuote,
+    eligibilityEvidence: v.string(),
+    issuedBy: v.string(),
+    issuerAuthorityKey: v.string(),
+    createdAt: v.number(),
+  }).index("by_offer", ["offerId"]),
   seatAnnouncements: defineTable({
     teamId: v.id("teams"),
     eventId: v.id("teamEvents"),
@@ -583,6 +641,7 @@ export default defineSchema({
     .index("by_seller", ["sellerId"]),
 
   seatFinancialGrants: defineTable({
+    revision: v.optional(v.number()),
     teamId: v.id("teams"),
     userId: v.string(),
     associationId: v.id("seatFinancialAssociations"),

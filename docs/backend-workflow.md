@@ -171,3 +171,6 @@ Invoice details expose only the deposit terms; invoice participation does not
 grant access to the listing's archived details.
 No canonical listing is inferred from similar titles; an unavailable page links
 to the current catalog until an explicit replacement relation exists.
+
+See [versioned paid-seat offers](paid-seat-offers.md) for the REN-81 non-payable
+proposal flow and its inventory/signing/payment release gates.
