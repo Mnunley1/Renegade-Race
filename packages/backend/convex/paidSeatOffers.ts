@@ -30,6 +30,50 @@ function authorityKey(auth: Awaited<ReturnType<typeof requireCurrentSeatAuthorit
     ? `seller:${auth.association._id}:${auth.association.sellerMembershipId ?? "legacy"}`
     : `grant:${auth.grant._id}:${auth.grant.revision ?? 0}:${auth.grant.membershipId}`
 }
+// Storage follows the shared HTML-escaping convention. React consumes plain text;
+// decode exactly once at this boundary, never by injecting HTML into the page.
+function displayText(value: string) {
+  const entities: Record<string, string> = {
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&#x27;": "'",
+    "&#x2F;": "/",
+    "&#x60;": "`",
+    "&#x3D;": "=",
+  }
+  return value.replace(
+    /&(?:amp|lt|gt|quot|#x27|#x2F|#x60|#x3D);/g,
+    (entity) => entities[entity] ?? entity
+  )
+}
+function displayTerms(value: Doc<"paidSeatListingVersions">["terms"]) {
+  return {
+    ...value,
+    title: displayText(value.title),
+    description: displayText(value.description),
+    eligibility: displayText(value.eligibility),
+    entitlement: displayText(value.entitlement),
+    inclusions: displayText(value.inclusions),
+    exclusions: displayText(value.exclusions),
+  }
+}
+function displayContext(value: Doc<"paidSeatListingVersions">["context"]) {
+  // Endurance names/car fields have one upstream escape pass. A free-text
+  // event venue has that pass plus the snapshot's own escape; catalog tracks
+  // start as raw text and have only the snapshot pass.
+  return {
+    ...value,
+    venue: value.trackId ? displayText(value.venue) : displayText(displayText(value.venue)),
+    eventName: displayText(value.eventName),
+    seriesName: displayText(value.seriesName),
+    carMake: displayText(value.carMake),
+    carModel: displayText(value.carModel),
+    carClass: value.carClass === undefined ? undefined : displayText(value.carClass),
+    carNumber: value.carNumber === undefined ? undefined : displayText(value.carNumber),
+  }
+}
 const levels = ["beginner", "intermediate", "advanced", "professional"]
 const disabledMessage =
   "Offer review only. Inventory approval, signatures and payment are not enabled."
@@ -590,8 +634,8 @@ export const get = query({
                 }
               : {}),
           },
-          terms: listing?.terms,
-          context: listing?.context,
+          terms: listing ? displayTerms(listing.terms) : undefined,
+          context: listing ? displayContext(listing.context) : undefined,
           current: await isCurrentOffer(ctx, offer, version),
         }
       })
@@ -660,8 +704,8 @@ export const catalog = query({
           return {
             _id: listing._id,
             teamId: listing.teamId,
-            terms: version.terms,
-            context: version.context,
+            terms: displayTerms(version.terms),
+            context: displayContext(version.context),
             announcementId: announcements[0]?._id,
             cardFeeCents: amounts.processingFeeCents,
             totalCents: amounts.chargeAmountCents,
@@ -698,7 +742,9 @@ export const workspace = query({
         const event = await ctx.db.get(car.raceEventId)
         return {
           ...car,
-          eventName: event?.name ?? "Event unavailable",
+          eventName: event ? displayText(event.name) : "Event unavailable",
+          make: displayText(car.make),
+          model: displayText(car.model),
           startDate: event?.startDate ?? "",
           endDate: event?.endDate ?? "",
         }
@@ -802,7 +848,7 @@ export const workspace = query({
       listings: await Promise.all(
         listings.map(async (l) => ({
           ...l,
-          version: l.currentVersionId ? await ctx.db.get(l.currentVersionId) : null,
+          version: l.currentVersionId ? await displayListingVersion(ctx, l.currentVersionId) : null,
         }))
       ),
       offers: (
@@ -822,3 +868,10 @@ export const workspace = query({
     }
   },
 })
+
+async function displayListingVersion(ctx: QueryCtx, id: Id<"paidSeatListingVersions">) {
+  const version = await ctx.db.get(id)
+  return version
+    ? { ...version, terms: displayTerms(version.terms), context: displayContext(version.context) }
+    : null
+}
