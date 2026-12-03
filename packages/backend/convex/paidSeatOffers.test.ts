@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { api, internal } from "./_generated/api"
 import { additionalDeletionBlockers } from "./accountDeletionChecks"
 import schema from "./schema"
+import { escapeHtml } from "./sanitize"
 
 vi.mock("./r2", () => ({ r2: {} }))
 vi.mock("./rateLimiter", () => ({ rateLimiter: { limit: async () => ({ ok: true }) } }))
@@ -253,6 +254,57 @@ async function issued() {
 }
 
 describe("versioned paid-seat offers", () => {
+  it("round-trips punctuation and literal markup through editor, catalog and history without double escaping storage", async () => {
+    const f = await fixture()
+    await f.t.run(async ({ db }) => {
+      await db.patch(f.ids.eventId, {
+        trackName: escapeHtml("Road & Track / &amp;"),
+        name: escapeHtml("Race & Endurance"),
+      })
+      await db.patch(f.ids.seriesId, { name: escapeHtml("Series & Friends") })
+      await db.patch(f.ids.carId, { make: escapeHtml("Car & Co") })
+    })
+    const copy = {
+      ...TERMS,
+      title: "Fuel/tires & driver's seat",
+      description: '<script>alert("text only")</script> &amp; literal',
+      inclusions: "Fuel/tires & support",
+    }
+    const first = await f.save({ terms: copy })
+    const workspace = await f
+      .actor(SELLER)
+      .query(api.paidSeatOffers.workspace, { teamId: f.ids.teamId })
+    const draft = required(workspace.listings[0]?.version ?? undefined)
+    expect(draft.terms).toEqual(copy)
+    await f.save({ expectedRevision: 1, terms: draft.terms })
+    const rows = await f.t.run(({ db }) => db.query("paidSeatListingVersions").collect())
+    expect(rows[0]?.terms).toEqual(rows[1]?.terms)
+    expect(rows[0]?.terms.title).toContain("&#x2F;")
+    expect(rows[0]?.terms.description).toContain("&lt;script&gt;")
+    await f.actor(SELLER).mutation(api.paidSeatOffers.setListingStatus, {
+      listingId: first.listingId,
+      expectedRevision: 2,
+      status: "published",
+    })
+    const catalog = await f.t.query(api.paidSeatOffers.catalog, {})
+    expect(catalog[0]?.terms).toEqual(copy)
+    expect(catalog[0]?.context).toMatchObject({
+      venue: "Road & Track / &amp;",
+      eventName: "Race & Endurance",
+      seriesName: "Series & Friends",
+      carMake: "Car & Co",
+    })
+    const issued = await f.actor(SELLER).mutation(api.paidSeatOffers.issue, {
+      listingId: first.listingId,
+      listingRevision: 2,
+      expectedOfferRevision: 0,
+      source: { kind: "recruitment", driverProfileId: f.ids.driverProfileId },
+      eligibilityEvidence: "Synthetic licence checked",
+    })
+    const detail = await f.actor(DRIVER).query(api.paidSeatOffers.get, { offerId: issued.offerId })
+    expect(detail?.history[0]?.terms).toEqual(copy)
+  })
+
   it("converges recruitment, inquiry and application on one private offer without altering source history or holds", async () => {
     const f = await issued()
     const before = await f.t.run(async ({ db }) => ({
@@ -865,15 +917,13 @@ describe("versioned paid-seat offers", () => {
     const catalog = await f.t.query(api.paidSeatOffers.catalog, {})
     expect(catalog).toHaveLength(1)
     expect(catalog[0]?.context).toMatchObject({ trackId, venue: "Catalog-only test venue" })
-    const offer = await f
-      .actor(SELLER)
-      .mutation(api.paidSeatOffers.issue, {
-        listingId: l.listingId,
-        listingRevision: 1,
-        expectedOfferRevision: 0,
-        source: { kind: "recruitment", driverProfileId: f.ids.driverProfileId },
-        eligibilityEvidence: "Synthetic licence verified",
-      })
+    const offer = await f.actor(SELLER).mutation(api.paidSeatOffers.issue, {
+      listingId: l.listingId,
+      listingRevision: 1,
+      expectedOfferRevision: 0,
+      source: { kind: "recruitment", driverProfileId: f.ids.driverProfileId },
+      eligibilityEvidence: "Synthetic licence verified",
+    })
     await f.t.run(({ db }) => db.patch(trackId, { isActive: false }))
     expect(await f.t.query(api.paidSeatOffers.catalog, {})).toEqual([])
     expect(
