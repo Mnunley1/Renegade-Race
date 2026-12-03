@@ -1,3 +1,4 @@
+import { assertLegacyAdmission } from "./paidSeatInventoryRules"
 import { requireSeatSeller } from "./seatAuthorization"
 import { isEnduranceRaceEvent } from "./seatHelpers"
 import { v } from "convex/values"
@@ -50,6 +51,7 @@ export const create = mutation({
     if (!teamCar.isActive) {
       throwError(ErrorCode.INVALID_STATUS, "Team car is not active")
     }
+    await assertLegacyAdmission(ctx, teamCar._id)
     await requireFinancialTeamManager(ctx, teamCar.teamId, identity.subject)
     await requireSeatSeller(ctx, teamCar.teamId, teamCar.hostUserId)
 
@@ -126,6 +128,7 @@ export const update = mutation({
       throws: true,
     })
 
+    if (args.isActive === true) await assertLegacyAdmission(ctx, offering.teamCarId)
     const priceCents = args.priceCents ?? offering.priceCents
     const depositCents = args.depositCents ?? offering.depositCents
     assertOfferingPrices(priceCents, depositCents)

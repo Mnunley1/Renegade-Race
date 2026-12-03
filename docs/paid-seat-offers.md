@@ -58,11 +58,11 @@ These tables do not create `seatBookings`, use the legacy pending-inventory flow
 change `teamApplications` status, add a sporting roster member, invite a Clerk
 organization member, or call Stripe. Existing unpaid Grid announcements and
 legacy deposit/balance bookings remain separate. Legacy payment APIs accept only
-legacy booking IDs, so a new offer ID cannot enter Checkout. All v1 projections
-explicitly report `canPay: false`, `canSign: false`, `holdsInventory: false`.
+legacy booking IDs, so a new offer ID cannot enter Checkout. All v1 projections explicitly report `canPay: false` and `canSign: false`.
+Inventory approval is separate from publication and payment.
 
-REN-82 must atomically allocate the shared car/event capacity, freeze a selected
-version and apply the 48-hour/check-in cap. REN-83 must bind both approved legal
+REN-82 atomically allocates shared car/event capacity, freezes a selected
+version and applies the 48-hour/check-in cap. REN-83 must bind both approved legal
 signatures to that exact version; REN-84 must validate those references and
 trusted reconciliation before confirming a full-payment booking. These issues
 must not infer authorization from publication, inquiry or this review-only UI.
@@ -77,3 +77,45 @@ CI and before/after preservation fingerprints. Rollback can disable this flag;
 retain offer/version/audit history. Production and provider settings require
 separate release approval. Test using synthetic staging identities only, without
 live transactions or event resends.
+
+
+## Inventory and expiry (REN-82)
+
+One persistent `paidSeatPools` row per canonical `teamCarId` binds its event and
+listing. Activation refuses active legacy offerings, open legacy bookings, and
+unresolved provider/refund/review obligations for that car. Existing records are
+never backfilled, expired or rewritten by activation. Once claimed, a car cannot
+admit new legacy bookings or reactivate legacy offerings, even after release.
+Different car IDs representing the same physical vehicle require operator data
+reconciliation; make/model/date similarity is not an identity proof.
+
+Financial managers approve the exact current offer revision. The transaction
+allocates one seat or adds a nonholding waitlist row. A hold expires at the earlier
+of approval plus 48 hours and explicit event check-in. Retry never extends it.
+Server guards reject at `now >= expiresAt`, independently of scheduler latency.
+Exact scheduled expiry and a bounded minute sweep release capacity idempotently.
+The oldest eligible waitlisted driver receives a ready-for-review notice with the
+seller; a manager must approve again before inventory is held. Inquiries and
+applications never reserve capacity. Material listing edits require releasing live
+holds first. Expired/released versions require a fresh proposal.
+
+Withdrawal releases unpaid holds; team-event cancellation records a permanent
+marker, releases unpaid capacity and suppresses promotion, including when no pool
+existed yet. Review holds survive withdrawal/cancellation. Historical snapshots
+remain readable. Parent/authority changes invalidate signing/payment handoff.
+
+`assertLiveReservation` is the internal guard REN-83/84 must use before creating
+signing or checkout attempts, with external expiries capped to its deadline. No
+signing or checkout is implemented here. `recordCaptureForReview` is an internal
+reconciliation handoff, not a public/provider endpoint: it always records a durable
+nonconfirming operator review. A late capture never reacquires released capacity.
+An unexpired existing slot may remain held for review. Review liabilities block
+seller retirement, identity deletion and shared recipient payment eligibility.
+Only platform seat operators can read restricted capture-review records. Operator
+resolution and actual money movement remain separate implementation gates.
+
+Staging verification must not call Stripe or fabricate provider capture evidence.
+Capture/replay/expiry races use isolated local tests; native staging verifies
+synthetic authorization, allocation, release and history. Preserve existing payout
+holds and financial ledgers. Roll back the frontend flag and stop new approvals
+if needed; retain inventory, cancellations, liabilities and immutable history.

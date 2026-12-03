@@ -14,11 +14,68 @@ import { paidSeatOffersEnabled } from "@/lib/grid-rollout"
 import { centsToDollarInput, dollarsToCents } from "@/lib/rental-money"
 
 const OFFSET_RE = /(Z|[+-]\d{2}:\d{2})$/i
-const notice = "Offer review only. No seat is reserved. Signing and payment are not enabled."
+const notice = "Review offers and inventory status below. Signing and payment are not enabled."
 const selectClass = "min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
 type Experience = "beginner" | "intermediate" | "advanced" | "professional"
+
+type Inventory = {
+  status: "none" | "held" | "waitlisted" | "ready" | "expired" | "released" | "review"
+  expiresAt?: number
+  holdsInventory: boolean
+}
+
+function InventoryStatus({
+  inventory,
+  timeZone = "UTC",
+}: {
+  inventory?: Inventory
+  timeZone?: string
+}) {
+  const timedOut = inventory?.expiresAt !== undefined && inventory.expiresAt <= Date.now()
+  const status =
+    timedOut && ["held", "waitlisted", "ready"].includes(inventory?.status ?? "")
+      ? "expired"
+      : (inventory?.status ?? "none")
+  const messages = {
+    none: "No seat is reserved. Team approval is required to request an inventory hold.",
+    held: "Seat held temporarily for this offer. Signing and payment are not enabled.",
+    waitlisted:
+      "Waitlisted. No seat is reserved; a team manager must approve again when capacity is available.",
+    ready:
+      "Ready for team review. No seat is reserved; fresh team approval is required to claim available capacity.",
+    expired: "Inventory window expired. No seat is reserved; contact the team for a fresh review.",
+    released: "Inventory released. This offer no longer reserves a seat; its history is preserved.",
+    review: inventory?.holdsInventory
+      ? "Operator review required. Inventory remains held; signing and payment are unavailable."
+      : "Operator review required. No seat is reserved; signing and payment are unavailable.",
+  }
+  return (
+    <div className="w-full min-w-0 space-y-2 rounded-lg border p-4 text-sm" role="status">
+      <p className="font-medium">{messages[status]}</p>
+      {inventory?.expiresAt !== undefined && status !== "none" && status !== "released" && (
+        <p>
+          {status === "held" ? "Hold expires" : "Inventory deadline"}:{" "}
+          <time dateTime={new Date(inventory.expiresAt).toISOString()}>
+            {new Date(inventory.expiresAt).toLocaleString("en-US", {
+              timeZone,
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}{" "}
+            ({timeZone})
+          </time>
+        </p>
+      )}
+      <p className="text-muted-foreground">
+        Approval creates a combined signing/payment hold of up to 48 hours, capped at event
+        check-in, only when inventory is available. Waitlisting reserves nothing. The server
+        confirms availability and expiry; refreshing or approving again does not extend an existing
+        hold.
+      </p>
+    </div>
+  )
+}
 
 function Unavailable() {
   return (
@@ -205,6 +262,7 @@ function TeamOffers({ teamId }: { teamId: Id<"teams"> }) {
   const data = useQuery(api.paidSeatOffers.workspace, { teamId })
   const setStatus = useMutation(api.paidSeatOffers.setListingStatus)
   const withdraw = useMutation(api.paidSeatOffers.withdraw)
+  const approveInventory = useMutation(api.paidSeatInventory.approve)
   const [editing, setEditing] = useState<Id<"paidSeatListings"> | null>(null)
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("")
@@ -319,6 +377,10 @@ function TeamOffers({ teamId }: { teamId: Id<"teams"> }) {
         <h3 className="font-semibold text-lg" id="issued-title">
           Issued private offers
         </h3>
+        <p className="text-muted-foreground text-sm">
+          Withdrawing an unpaid offer releases its inventory hold and preserves its history. No
+          refund or payment is initiated.
+        </p>
         {data.offers.length === 0 && (
           <p className="text-muted-foreground">No private offers issued.</p>
         )}
@@ -333,7 +395,21 @@ function TeamOffers({ teamId }: { teamId: Id<"teams"> }) {
             >
               Review offer · version {offer.revision} · {offer.status}
             </Link>
-            {offer.status === "proposed" && (
+            <InventoryStatus inventory={offer.inventory} />
+            {offer.canApproveInventory && (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  run(() =>
+                    approveInventory({ offerId: offer._id, expectedRevision: offer.revision })
+                  )
+                }
+                type="button"
+              >
+                Approve seat / waitlist
+              </Button>
+            )}
+            {offer.canWithdraw && (
               <Button
                 disabled={busy}
                 onClick={() =>
@@ -794,6 +870,7 @@ function IssueForm({ data }: { data: WorkspaceData }) {
 function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
   const offer = useQuery(api.paidSeatOffers.get, { offerId: id })
   const withdraw = useMutation(api.paidSeatOffers.withdraw)
+  const approveInventory = useMutation(api.paidSeatInventory.approve)
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("")
   const active = useAccountActivity()
@@ -810,6 +887,21 @@ function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
       if (active()) setBusy(false)
     }
   }
+  async function approveSeat() {
+    if (!offer?.canApproveInventory || busy) return
+    setBusy(true)
+    setError("")
+    try {
+      await approveInventory({ offerId: offer._id, expectedRevision: offer.revision })
+    } catch {
+      if (active())
+        setError(
+          "Unable to approve inventory. Reload the current revision and check availability and financial access."
+        )
+    } finally {
+      if (active()) setBusy(false)
+    }
+  }
   if (offer === undefined) return <output>Loading private offer…</output>
   if (!offer) return <p role="alert">This offer is unavailable.</p>
   return (
@@ -822,7 +914,18 @@ function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
         <p className="capitalize">
           {offer.status} · current revision {offer.revision}
         </p>
-        <p className="rounded-lg border p-4 text-sm">{notice}</p>
+        <InventoryStatus
+          inventory={offer.inventory}
+          timeZone={offer.history.find((version) => version.current)?.context?.timeZone}
+        />
+        <p className="text-muted-foreground text-sm">
+          Signing and payment remain disabled until the agreement and checkout releases.
+        </p>
+        {offer.canApproveInventory && (
+          <Button disabled={busy} onClick={approveSeat} type="button">
+            {busy ? "Saving…" : "Approve seat / waitlist"}
+          </Button>
+        )}
         {error && <p role="alert">{error}</p>}
         {offer.canWithdraw && (
           <div className="space-y-2">
@@ -830,8 +933,8 @@ function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
               {busy ? "Withdrawing…" : "Withdraw proposal"}
             </Button>
             <p className="text-muted-foreground text-sm">
-              Withdraws this unpaid proposal and preserves its history. No refund or payment is
-              initiated.
+              Withdraws this unpaid proposal, releases its inventory hold and preserves its history.
+              No refund or payment is initiated.
             </p>
           </div>
         )}
@@ -931,9 +1034,9 @@ function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
               Disputes require operator review.
             </p>
             <p className="text-muted-foreground text-sm">
-              Future team approval will use a combined signing/payment window of up to 48 hours,
-              capped at check-in. This proposal starts no hold or deadline. Final agreement wording
-              and signing remain separately gated.
+              Team approval uses a combined signing/payment window of up to 48 hours, capped at
+              check-in. Current inventory status and its deadline appear above. Final agreement
+              wording and signing remain separately gated.
             </p>
           </section>
         </article>

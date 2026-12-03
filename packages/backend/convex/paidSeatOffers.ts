@@ -1,4 +1,10 @@
 import { v } from "convex/values"
+import { internal } from "./_generated/api"
+import {
+  assertListingEditable,
+  offerInventorySummary,
+  isEventCancelled,
+} from "./paidSeatInventoryRules"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { paidSeatTerms } from "./paidSeatValidators"
@@ -25,7 +31,7 @@ import {
 import { sanitizeMessage } from "./sanitize"
 import { rateLimiter } from "./rateLimiter"
 
-function authorityKey(auth: Awaited<ReturnType<typeof requireCurrentSeatAuthority>>) {
+export function authorityKey(auth: Awaited<ReturnType<typeof requireCurrentSeatAuthority>>) {
   return auth.role === "seller"
     ? `seller:${auth.association._id}:${auth.association.sellerMembershipId ?? "legacy"}`
     : `grant:${auth.grant._id}:${auth.grant.revision ?? 0}:${auth.grant.membershipId}`
@@ -76,7 +82,7 @@ function displayContext(value: Doc<"paidSeatListingVersions">["context"]) {
 }
 const levels = ["beginner", "intermediate", "advanced", "professional"]
 const disabledMessage =
-  "Offer review only. Inventory approval, signatures and payment are not enabled."
+  "Inventory approval reserves a bounded seat hold. Signatures and payment are not enabled."
 function text(value: string, label: string, max = 3000) {
   const clean = sanitizeMessage(value).trim()
   if (!clean || clean.length > max)
@@ -133,6 +139,8 @@ async function context(
     team = await ctx.db.get(car.teamId)
   if (!(isEnduranceRaceEvent(event) && event.isActive && team?.isActive))
     throw new Error("Active endurance event and team required")
+  if (await isEventCancelled(ctx, car.teamId, car.raceEventId))
+    throw new Error("This team event has been cancelled")
   const series = await ctx.db.get(event.seriesId)
   if (!series?.isActive) throw new Error("Race series unavailable")
   if (
@@ -266,6 +274,7 @@ export const saveListing = mutation({
         existing.raceEventId !== p.car.raceEventId)
     )
       throw new Error("Listing event and seller links are immutable")
+    if (existing) await assertListingEditable(ctx, existing._id)
     const now = Date.now(),
       revision = (existing?.revision ?? 0) + 1
     const listingId =
@@ -317,6 +326,7 @@ export const setListingStatus = mutation({
     if (!listing || listing.revision !== args.expectedRevision)
       throw new Error("Listing changed; reload")
     await requireSeatCapability(ctx, listing.teamId, identity.subject, "manage")
+    await assertListingEditable(ctx, listing._id)
     if (args.status === "published") {
       const { version } = await currentListing(ctx, listing)
       if (!version.terms.mandatoryChargesResolved)
@@ -442,6 +452,16 @@ export const issue = mutation({
       })
       return { offerId: existing._id, versionId: previous._id, revision: existing.revision }
     }
+    if (existing) {
+      const held = await ctx.db
+        .query("paidSeatHolds")
+        .withIndex("by_offer", (q) => q.eq("offerId", existing._id))
+        .collect()
+      if (
+        held.some((h) => h.status === "review" || (h.status === "held" && h.expiresAt > Date.now()))
+      )
+        throw new Error("Release the frozen inventory hold before changing this offer")
+    }
     if (args.expectedOfferRevision !== (existing?.revision ?? 0))
       throw new Error("Offer changed; reload before issuing a revision")
     await rateLimiter.limit(ctx, "sendMessage", { key: identity.subject, throws: true })
@@ -536,6 +556,11 @@ export const withdraw = mutation({
     if (!offer || offer.revision !== args.expectedRevision) throw new Error("Offer changed; reload")
     if (offer.driverId === actor.subject) await requireSeatAccountAvailable(ctx, actor.subject)
     else await requireSeatCapability(ctx, offer.teamId, actor.subject, "manage")
+    await ctx.runMutation(internal.paidSeatInventory.releaseForOffer, {
+      offerId: offer._id,
+      actorId: actor.subject,
+      reason: "Offer withdrawn",
+    })
     await ctx.db.patch(offer._id, { status: "withdrawn", updatedAt: Date.now() })
     await audit(ctx, actor.subject, offer._id, {
       action: "paid_seat_offer_withdrawn",
@@ -551,6 +576,18 @@ export async function isCurrentOffer(
   version: Doc<"paidSeatOfferVersions">
 ) {
   try {
+    const previousHold = await ctx.db
+      .query("paidSeatHolds")
+      .withIndex("by_offer_version", (q) =>
+        q.eq("offerId", offer._id).eq("offerVersionId", version._id)
+      )
+      .unique()
+    if (
+      previousHold &&
+      (["expired", "released", "review"].includes(previousHold.status) ||
+        previousHold.expiresAt <= Date.now())
+    )
+      return false
     const listing = await ctx.db.get(offer.listingId)
     if (
       !listing ||
@@ -646,6 +683,12 @@ export const get = query({
       if (c && (c.renterId === actor.subject || c.ownerId === actor.subject))
         visibleConversations.push(id)
     }
+    const inventory = await offerInventorySummary(ctx, offer._id)
+    const currentVersion = offer.currentVersionId ? await ctx.db.get(offer.currentVersionId) : null
+    const canApproveInventory =
+      !!currentVersion &&
+      (await isSeatCapability(ctx, offer.teamId, actor.subject, "manage")) &&
+      (await isCurrentOffer(ctx, offer, currentVersion))
     return {
       _id: offer._id,
       revision: offer.revision,
@@ -654,7 +697,9 @@ export const get = query({
       conversationIds: visibleConversations,
       canPay: false as const,
       canSign: false as const,
-      holdsInventory: false as const,
+      inventory,
+      holdsInventory: inventory.holdsInventory,
+      canApproveInventory,
       canWithdraw:
         offer.status === "proposed" &&
         (offer.driverId === actor.subject ||
@@ -851,19 +896,32 @@ export const workspace = query({
           version: l.currentVersionId ? await displayListingVersion(ctx, l.currentVersionId) : null,
         }))
       ),
-      offers: (
-        await ctx.db
-          .query("paidSeatOffers")
-          .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
-          .order("desc")
-          .take(100)
-      ).map((o) => ({
-        _id: o._id,
-        listingId: o.listingId,
-        driverId: o.driverId,
-        revision: o.revision,
-        status: o.status,
-      })),
+      offers: await Promise.all(
+        (
+          await ctx.db
+            .query("paidSeatOffers")
+            .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
+            .order("desc")
+            .take(100)
+        ).map(async (o) => {
+          const version = o.currentVersionId ? await ctx.db.get(o.currentVersionId) : null
+          return {
+            _id: o._id,
+            listingId: o.listingId,
+            driverId: o.driverId,
+            revision: o.revision,
+            status: o.status,
+            inventory: await offerInventorySummary(ctx, o._id),
+            canApproveInventory:
+              !!version &&
+              (await isSeatCapability(ctx, o.teamId, actor.subject, "manage")) &&
+              (await isCurrentOffer(ctx, o, version)),
+            canWithdraw:
+              o.status === "proposed" &&
+              (await isSeatCapability(ctx, o.teamId, actor.subject, "manage")),
+          }
+        })
+      ),
       notice: disabledMessage,
     }
   },

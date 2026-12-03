@@ -5,6 +5,80 @@ import { paidSeatTerms, paidSeatContext, paidSeatQuote } from "./paidSeatValidat
 import { refundObservation, settlementEvidence } from "./rentalSettlementValidators"
 
 export default defineSchema({
+  paidSeatEventCancellations: defineTable({
+    teamId: v.id("teams"),
+    raceEventId: v.id("raceEvents"),
+    actorId: v.string(),
+    reason: v.string(),
+    cancelledAt: v.number(),
+  }).index("by_team_event", ["teamId", "raceEventId"]),
+  paidSeatPools: defineTable({
+    teamCarId: v.id("teamCars"),
+    raceEventId: v.id("raceEvents"),
+    teamId: v.id("teams"),
+    listingId: v.id("paidSeatListings"),
+    capacity: v.number(),
+    status: v.union(v.literal("active"), v.literal("cancelled")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_car", ["teamCarId"])
+    .index("by_team_event", ["teamId", "raceEventId"]),
+  paidSeatHolds: defineTable({
+    poolId: v.id("paidSeatPools"),
+    offerId: v.id("paidSeatOffers"),
+    offerVersionId: v.id("paidSeatOfferVersions"),
+    listingVersionId: v.id("paidSeatListingVersions"),
+    teamId: v.id("teams"),
+    driverId: v.string(),
+    sellerId: v.string(),
+    status: v.union(
+      v.literal("held"),
+      v.literal("waitlisted"),
+      v.literal("ready"),
+      v.literal("expired"),
+      v.literal("released"),
+      v.literal("review")
+    ),
+    queuedAt: v.number(),
+    approvedAt: v.optional(v.number()),
+    approvedBy: v.optional(v.string()),
+    approvalAuthorityKey: v.optional(v.string()),
+    expiresAt: v.number(),
+    releasedAt: v.optional(v.number()),
+    reason: v.optional(v.string()),
+    readyNotifiedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_pool", ["poolId"])
+    .index("by_pool_status", ["poolId", "status"])
+    .index("by_offer", ["offerId"])
+    .index("by_offer_status", ["offerId", "status"])
+    .index("by_offer_version", ["offerId", "offerVersionId"])
+    .index("by_status_expiry", ["status", "expiresAt"])
+    .index("by_driver", ["driverId"])
+    .index("by_team", ["teamId"]),
+  paidSeatCaptureReviews: defineTable({
+    holdId: v.id("paidSeatHolds"),
+    offerId: v.id("paidSeatOffers"),
+    offerVersionId: v.id("paidSeatOfferVersions"),
+    teamId: v.id("teams"),
+    driverId: v.string(),
+    sellerId: v.string(),
+    paymentAttemptId: v.string(),
+    stripePaymentIntentId: v.string(),
+    amountCents: v.number(),
+    currency: v.string(),
+    capturedAt: v.number(),
+    observedAt: v.number(),
+    reason: v.string(),
+    status: v.literal("held"),
+    createdAt: v.number(),
+  })
+    .index("by_payment", ["stripePaymentIntentId"])
+    .index("by_driver", ["driverId"])
+    .index("by_seller", ["sellerId"]),
   // Additive v1 offers cannot be used as legacy deposit/balance bookings.
   paidSeatListings: defineTable({
     teamId: v.id("teams"),
@@ -2309,6 +2383,7 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    .index("by_team_car", ["teamCarId"])
     .index("by_offering", ["seatOfferingId"])
     .index("by_offering_status", ["seatOfferingId", "status"])
     .index("by_driver", ["driverId"])

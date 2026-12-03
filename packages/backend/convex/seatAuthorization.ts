@@ -363,6 +363,23 @@ export const retireSeller = internalMutation({
         "Resolve open seat bookings and pending payments before seller retirement"
       )
     }
+    const inventoryHolds = await ctx.db
+      .query("paidSeatHolds")
+      .withIndex("by_team", (q) => q.eq("teamId", args.teamId))
+      .collect()
+    const captureReviews = await ctx.db
+      .query("paidSeatCaptureReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
+      .collect()
+    if (
+      inventoryHolds.some(
+        (h) => h.status === "review" || (h.status === "held" && h.expiresAt > Date.now())
+      ) ||
+      captureReviews.length
+    )
+      throw new Error(
+        "Resolve paid-seat inventory and captured-payment review before seller retirement"
+      )
     const reviews = await ctx.db
       .query("seatSettlementReviews")
       .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))

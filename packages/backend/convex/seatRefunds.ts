@@ -1101,6 +1101,10 @@ export const cancelTeamEvent = mutation({
         ErrorCode.CONFLICT,
         "Event cancellation exceeds the 200-record review limit; no changes were applied"
       )
+    await ctx.runMutation(internal.paidSeatInventory.cancelTeamEvent, {
+      ...args,
+      actorId: identity.subject,
+    })
     const now = Date.now()
     for (const offering of offerings)
       if (offering.isActive) await ctx.db.patch(offering._id, { isActive: false, updatedAt: now })

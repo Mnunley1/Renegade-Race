@@ -45,7 +45,11 @@ export async function assertRecoveryPaymentAllowed(ctx: QueryCtx, subject: strin
     .withIndex("by_seller", (q) => q.eq("sellerId", subject))
     .filter((q) => q.eq(q.field("status"), "held"))
     .first()
-  if (seatReview)
+  const captureReview = await ctx.db
+    .query("paidSeatCaptureReviews")
+    .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+    .first()
+  if (seatReview || captureReview)
     throwError(
       ErrorCode.PAYOUT_VERIFICATION_REQUIRED,
       "Seat refund settlement requires operator review. Payments remain on hold."

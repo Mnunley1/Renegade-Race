@@ -49,6 +49,8 @@ import type * as notifications from "../notifications.js";
 import type * as posts from "../posts.js";
 import type * as presence from "../presence.js";
 import type * as payoutRecovery from "../payoutRecovery.js";
+import type * as paidSeatInventory from "../paidSeatInventory.js";
+import type * as paidSeatInventoryRules from "../paidSeatInventoryRules.js";
 import type * as paidSeatOffers from "../paidSeatOffers.js";
 import type * as paidSeatValidators from "../paidSeatValidators.js";
 import type * as pricing from "../pricing.js";
@@ -156,6 +158,8 @@ declare const fullApi: ApiFromModules<{
   posts: typeof posts;
   presence: typeof presence;
   payoutRecovery: typeof payoutRecovery;
+  paidSeatInventory: typeof paidSeatInventory;
+  paidSeatInventoryRules: typeof paidSeatInventoryRules;
   paidSeatOffers: typeof paidSeatOffers;
   paidSeatValidators: typeof paidSeatValidators;
   pricing: typeof pricing;
