@@ -6,7 +6,7 @@ import { ConvexReactClient } from "convex/react"
 import { ConvexProviderWithClerk } from "convex/react-clerk"
 import { ThemeProvider as NextThemesProvider } from "next-themes"
 import type * as React from "react"
-import { useEffect } from "react"
+import { useCallback, useEffect } from "react"
 import { useCookieConsent } from "@/hooks/useCookieConsent"
 import { loadSentry } from "@/lib/sentry-loader"
 import { CookieConsentBanner } from "./cookie-consent-banner"
@@ -17,6 +17,23 @@ if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
 }
 
 const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL)
+
+function useBackendAuth() {
+  const auth = useAuth()
+  const getToken = useCallback(
+    (options: Parameters<typeof auth.getToken>[0]) =>
+      auth.getToken({
+        ...options,
+        // An organization switch must authenticate with its current claims before
+        // exposing team tools, even when Clerk still has a cached personal JWT.
+        ...(process.env.NEXT_PUBLIC_TEAM_ORGANIZATIONS_ENABLED === "true"
+          ? { skipCache: true }
+          : {}),
+      }),
+    [auth.getToken]
+  )
+  return { ...auth, getToken }
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const { hasConsented, isLoading } = useCookieConsent()
@@ -34,7 +51,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <ConvexProviderWithClerk
         client={convex}
         key={JSON.stringify([userId, sessionId, orgId, orgRole])}
-        useAuth={useAuth}
+        useAuth={useBackendAuth}
       >
         <NextThemesProvider
           attribute="class"

@@ -32,7 +32,7 @@ import {
   teamOrganizationsEnabled,
 } from "@/components/grid/team-organization"
 import Image from "@/components/public-image"
-import { useAccountActivity } from "@/hooks/useAccountAuth"
+import { useAccountActivity, useAccountAuth } from "@/hooks/useAccountAuth"
 import {
   MAX_FILE_SIZE_BYTES,
   RACING_TYPES,
@@ -69,6 +69,7 @@ function TeamProfileForm() {
   const router = useRouter()
   const pathname = usePathname()
   const { user, isSignedIn, isLoaded: userLoaded } = useUser()
+  const { isReady } = useAccountAuth()
   const active = useAccountActivity()
   const searchParams = useSearchParams()
   const editId = searchParams.get("edit") as import("@/lib/convex").Id<"teams"> | null
@@ -150,6 +151,7 @@ function TeamProfileForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!isReady || isSubmitting || isUploadingLogo) return
     setIsSubmitting(true)
 
     try {
@@ -261,7 +263,7 @@ function TeamProfileForm() {
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ""
-    if (!file) return
+    if (!(file && isReady) || isUploadingLogo) return
     if (!isAllowedImageFile(file)) {
       toast.error(`Please choose ${ALLOWED_IMAGE_FORMATS_LABEL}`)
       return
@@ -321,7 +323,15 @@ function TeamProfileForm() {
     return null
   }
 
-  if (editId && existing === undefined) return <p className="p-8">Loading team profile…</p>
+  // Mount controlled selectors with their saved values, rather than mounting an
+  // empty selector while the profile initialization effect is still pending.
+  if (
+    editId &&
+    (existing === undefined ||
+      (existing && initializedTeam.current !== editId) ||
+      (organizations && capabilities === undefined))
+  )
+    return <p className="p-8">Loading team profile…</p>
   if (
     editId &&
     (!existing || (organizations ? !capabilities?.canManage : existing.ownerId !== user?.id))
@@ -441,7 +451,7 @@ function TeamProfileForm() {
                       <input
                         accept={IMAGE_ACCEPT_ATTR}
                         className="hidden"
-                        disabled={isUploadingLogo}
+                        disabled={!isReady || isUploadingLogo}
                         id="logo"
                         onChange={handleLogoUpload}
                         type="file"
@@ -761,7 +771,7 @@ function TeamProfileForm() {
                 Cancel
               </Button>
             </Link>
-            <Button disabled={isSubmitting} size="lg" type="submit">
+            <Button disabled={!isReady || isSubmitting || isUploadingLogo} size="lg" type="submit">
               {isSubmitting ? "Saving Team…" : editId ? "Save Team Profile" : "Create Team Profile"}
             </Button>
           </div>

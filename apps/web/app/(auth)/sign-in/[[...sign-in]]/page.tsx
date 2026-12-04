@@ -9,8 +9,13 @@ import { Separator } from "@workspace/ui/components/separator"
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { authReturnLink, safeReturnPath } from "@/lib/auth-return"
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  authReturnLink,
+  readClerkTicket,
+  safeReturnPath,
+  stripClerkTicketFromAddress,
+} from "@/lib/auth-return"
 
 type ClerkError = {
   errors?: Array<{ message: string }>
@@ -41,19 +46,76 @@ function SignInPageContent() {
     return () => window.clearTimeout(timeout)
   }, [resendPending])
   const searchParams = useSearchParams()
+  const [ticketContext] = useState(() => readClerkTicket(searchParams))
+  const attemptedTicket = useRef(false)
+  const [ticketRetry, setTicketRetry] = useState(0)
+  const mounted = useRef(true)
+  const signedIn = useRef(isSignedIn)
+
+  useLayoutEffect(() => {
+    signedIn.current = isSignedIn
+  }, [isSignedIn])
+
+  useLayoutEffect(() => {
+    mounted.current = true
+    if (ticketContext) stripClerkTicketFromAddress()
+    return () => {
+      mounted.current = false
+    }
+  }, [ticketContext])
 
   // Memoize redirect URL to avoid recalculating
   const redirectUrl = useMemo(
-    () => safeReturnPath(searchParams.get("redirect_url")),
-    [searchParams]
+    () =>
+      safeReturnPath(
+        searchParams.get("redirect_url") || (ticketContext ? "/motorsports/organization" : null)
+      ),
+    [searchParams, ticketContext]
   )
+
+  useEffect(() => {
+    if (!(ticketContext && isLoaded && userLoaded) || isSignedIn || attemptedTicket.current) return
+    if (ticketContext.status === "sign_up" || ticketContext.status === "complete") return
+    attemptedTicket.current = true
+    if (ticketContext.status && ticketContext.status !== "sign_in") {
+      setError("This invitation link is not valid. Ask your team admin for a new invitation.")
+      return
+    }
+    setIsLoading(true)
+    setError("")
+    void (async () => {
+      try {
+        const result = await signIn.create({ strategy: "ticket", ticket: ticketContext.ticket })
+        if (result.status !== "complete" || !result.createdSessionId) {
+          throw new Error(
+            "Additional sign-in verification is required. Open the original invitation again to continue."
+          )
+        }
+        if (!mounted.current) return
+        // A different sign-in may complete while this ticket is being verified.
+        if (signedIn.current) {
+          setIsLoading(false)
+          return
+        }
+        await setActive({ session: result.createdSessionId })
+        if (mounted.current) window.location.href = redirectUrl
+      } catch {
+        if (mounted.current) {
+          setError(
+            "Unable to use this sign-in link. It may have expired or already been used. Try again or ask your team admin for a new invitation."
+          )
+          setIsLoading(false)
+        }
+      }
+    })()
+  }, [ticketContext, isLoaded, userLoaded, isSignedIn, signIn, setActive, redirectUrl, ticketRetry])
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (userLoaded && isSignedIn) {
+    if (userLoaded && isSignedIn && !ticketContext) {
       router.push(redirectUrl)
     }
-  }, [isSignedIn, userLoaded, redirectUrl, router])
+  }, [isSignedIn, userLoaded, redirectUrl, ticketContext, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -132,6 +194,22 @@ function SignInPageContent() {
   let submitLabel = "Sign in"
   if (useEmailCode) submitLabel = emailAddressId ? "Verify and sign in" : "Send sign-in code"
   if (isLoading) submitLabel = "Please wait..."
+
+  if (ticketContext) {
+    return (
+      <TicketSignInPanel
+        context={ticketContext}
+        error={error}
+        isSignedIn={!!isSignedIn}
+        loading={isLoading || !isLoaded || !userLoaded}
+        onRetry={() => {
+          attemptedTicket.current = false
+          setTicketRetry((value) => value + 1)
+        }}
+        redirectUrl={redirectUrl}
+      />
+    )
+  }
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -338,6 +416,68 @@ function SignInPageContent() {
         </CardFooter>
       </Card>
     </div>
+  )
+}
+
+function TicketSignInPanel({
+  context,
+  error,
+  isSignedIn,
+  loading,
+  onRetry,
+  redirectUrl,
+}: {
+  context: { ticket: string; status: string | null }
+  error: string
+  isSignedIn: boolean
+  loading: boolean
+  onRetry: () => void
+  redirectUrl: string
+}) {
+  let content: React.ReactNode
+  if (loading) {
+    content = <output>Verifying your sign-in link…</output>
+  } else if (isSignedIn || context.status === "complete") {
+    content = (
+      <>
+        <p>Review team invitations in the organization switcher using your own account.</p>
+        <Button asChild>
+          <a href={isSignedIn ? redirectUrl : authReturnLink("/sign-in", redirectUrl)}>
+            Continue to team workspace
+          </a>
+        </Button>
+      </>
+    )
+  } else if (context.status === "sign_up") {
+    content = (
+      <>
+        <p>Create your personal account to accept this team invitation.</p>
+        <Button asChild>
+          <Link href={authReturnLink("/sign-up", redirectUrl, context)}>Create account</Link>
+        </Button>
+      </>
+    )
+  } else {
+    content = (
+      <>
+        <p>Your sign-in link could not be completed.</p>
+        {error && (!context.status || context.status === "sign_in") ? (
+          <Button onClick={onRetry} type="button">
+            Try again
+          </Button>
+        ) : null}
+      </>
+    )
+  }
+  return (
+    <Card className="border bg-card shadow-sm">
+      <CardContent className="space-y-4 p-6">
+        <h1 className="font-bold text-2xl">Join your team</h1>
+        {error ? <p role="alert">{error}</p> : null}
+        {content}
+        <a href={authReturnLink("/sign-in", redirectUrl)}>Use another sign-in method</a>
+      </CardContent>
+    </Card>
   )
 }
 

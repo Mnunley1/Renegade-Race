@@ -1,6 +1,6 @@
 "use client"
 
-import { useSignUp } from "@clerk/nextjs"
+import { useSignUp, useUser } from "@clerk/nextjs"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardFooter } from "@workspace/ui/components/card"
 import { Checkbox } from "@workspace/ui/components/checkbox"
@@ -10,8 +10,13 @@ import { Separator } from "@workspace/ui/components/separator"
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useState } from "react"
-import { authReturnLink, safeReturnPath } from "@/lib/auth-return"
+import { Suspense, useLayoutEffect, useRef, useState } from "react"
+import {
+  authReturnLink,
+  readClerkTicket,
+  safeReturnPath,
+  stripClerkTicketFromAddress,
+} from "@/lib/auth-return"
 import { handleError } from "@/lib/error-handler"
 
 type ClerkError = {
@@ -20,6 +25,7 @@ type ClerkError = {
 
 function SignUpPageContent() {
   const { signUp, isLoaded, setActive } = useSignUp()
+  const { isSignedIn } = useUser()
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
   const [email, setEmail] = useState("")
@@ -30,11 +36,27 @@ function SignUpPageContent() {
   const [termsAccepted, setTermsAccepted] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectUrl = safeReturnPath(searchParams.get("redirect_url"))
+  const [ticketContext] = useState(() => readClerkTicket(searchParams))
+  const redirectUrl = safeReturnPath(
+    searchParams.get("redirect_url") || (ticketContext ? "/motorsports/organization" : null)
+  )
+  const invitedSignup = ticketContext?.status === "sign_up"
+  const mounted = useRef(true)
+  const signedIn = useRef(isSignedIn)
+  useLayoutEffect(() => {
+    signedIn.current = isSignedIn
+  }, [isSignedIn])
+  useLayoutEffect(() => {
+    mounted.current = true
+    if (ticketContext) stripClerkTicketFromAddress()
+    return () => {
+      mounted.current = false
+    }
+  }, [ticketContext])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isLoaded) {
+    if (!isLoaded || isLoading || (ticketContext && (!invitedSignup || isSignedIn))) {
       return
     }
 
@@ -51,9 +73,13 @@ function SignUpPageContent() {
       const result = await signUp.create({
         firstName,
         lastName,
-        emailAddress: email,
         password,
+        ...(invitedSignup
+          ? { strategy: "ticket" as const, ticket: ticketContext.ticket }
+          : { emailAddress: email }),
       })
+
+      if (invitedSignup && (!mounted.current || signedIn.current)) return
 
       // Check if email verification is needed
       if (result.status === "missing_requirements") {
@@ -68,9 +94,11 @@ function SignUpPageContent() {
             await signUp.prepareEmailAddressVerification({
               strategy: "email_code",
             })
+            if (invitedSignup && (!mounted.current || signedIn.current)) return
             // Redirect to verification page
             router.push(authReturnLink("/verify-email", redirectUrl))
           } catch (verifyErr: unknown) {
+            if (invitedSignup && (!mounted.current || signedIn.current)) return
             const verifyError = verifyErr as ClerkError
             handleError(verifyError, { showToast: false })
             setError(
@@ -79,7 +107,10 @@ function SignUpPageContent() {
             )
             setIsLoading(false)
             // Still redirect to verification page so user can resend
-            setTimeout(() => router.push(authReturnLink("/verify-email", redirectUrl)), 2000)
+            setTimeout(() => {
+              if (invitedSignup && (!mounted.current || signedIn.current)) return
+              router.push(authReturnLink("/verify-email", redirectUrl))
+            }, 2000)
           }
         } else {
           // If sign-up is complete, redirect to home
@@ -90,17 +121,42 @@ function SignUpPageContent() {
         if (result.createdSessionId && setActive) {
           await setActive({ session: result.createdSessionId })
         }
-        router.push(redirectUrl)
+        if (!invitedSignup || mounted.current) router.push(redirectUrl)
       } else {
         // Unknown status, redirect to verification page as fallback
         router.push(authReturnLink("/verify-email", redirectUrl))
       }
     } catch (err: unknown) {
+      if (invitedSignup && (!mounted.current || signedIn.current)) return
       const clerkError = err as ClerkError
       handleError(clerkError, { showToast: false })
       setError(clerkError?.errors?.[0]?.message || "Failed to create account")
       setIsLoading(false)
     }
+  }
+
+  if (ticketContext && (!invitedSignup || isSignedIn)) {
+    return (
+      <Card>
+        <CardContent className="space-y-4 p-6">
+          <h1 className="font-bold text-2xl">Join your team</h1>
+          <p>
+            {isSignedIn
+              ? "Review invitations for your current account in the team workspace."
+              : "Sign in with your invitation to continue."}
+          </p>
+          <Button asChild>
+            <Link
+              href={
+                isSignedIn ? redirectUrl : authReturnLink("/sign-in", redirectUrl, ticketContext)
+              }
+            >
+              Continue
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    )
   }
 
   return (
@@ -156,24 +212,28 @@ function SignUpPageContent() {
               </div>
             </div>
 
-            <div className="space-y-1.5 sm:space-y-2">
-              <Label className="text-sm" htmlFor="email">
-                Email
-              </Label>
-              <div className="relative">
-                <Mail className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  className="pl-10"
-                  disabled={isLoading}
-                  id="email"
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  required
-                  type="email"
-                  value={email}
-                />
+            {invitedSignup ? (
+              <p>Your invitation verifies the email address for your new account.</p>
+            ) : (
+              <div className="space-y-1.5 sm:space-y-2">
+                <Label className="text-sm" htmlFor="email">
+                  Email
+                </Label>
+                <div className="relative">
+                  <Mail className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    className="pl-10"
+                    disabled={isLoading}
+                    id="email"
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                    type="email"
+                    value={email}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="space-y-1.5 sm:space-y-2">
               <Label className="text-sm" htmlFor="password">
@@ -264,7 +324,7 @@ function SignUpPageContent() {
           <div className="flex w-full flex-col gap-2 sm:gap-3">
             <Button
               className="w-full"
-              disabled={isLoading || !isLoaded}
+              disabled={isLoading || !isLoaded || invitedSignup}
               onClick={() => {
                 if (signUp) {
                   signUp.authenticateWithRedirect({
@@ -306,7 +366,7 @@ function SignUpPageContent() {
               <span className="text-muted-foreground">Already have an account? </span>
               <Link
                 className="font-medium text-primary transition-colors hover:text-primary/80"
-                href={authReturnLink("/sign-in", redirectUrl)}
+                href={authReturnLink("/sign-in", redirectUrl, ticketContext)}
               >
                 Sign in
               </Link>

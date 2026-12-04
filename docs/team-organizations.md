@@ -40,6 +40,20 @@ Switching organization, personal mode or organization role resets the Convex
 authentication boundary and account-scoped team drafts. A stale operation callback
 must not change the next workspace.
 
+With organization workspaces enabled, Convex requests a fresh Clerk JWT for its
+authentication handshake instead of accepting a cached personal/previous-team
+token first. Team profile saves and logo uploads wait for the backend handshake.
+Edit forms initialize saved values before mounting controlled selectors, including
+the racing type; loading a profile must not present its saved selection as empty.
+
+Custom sign-in/sign-up pages retain Clerk invitation context when users switch
+between them. Opaque tickets are verified only by Clerk, removed from the current
+address/history entry, and retained in component memory for retries. An existing
+signed-in user reviews matching invitations through the organization switcher;
+an invitation URL never changes that user's identity automatically. New invited
+accounts still require the application's existing terms consent. Expired links
+offer a fresh sign-in path, and leaving ticket verification cancels activation.
+
 ## Required staging acceptance
 
 - Enable Organizations in the staging Clerk instance only; retain personal mode.
