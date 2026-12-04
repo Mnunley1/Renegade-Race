@@ -533,3 +533,20 @@ Deploy the additive backend before staging frontends. No schema or financial-dat
 migration is required. Verify guest reading, two-user commenting, follow/profile
 navigation and post/comment counts, plus invoice sign-in and paid balance, on the
 same staging revision. Production remains unchanged until a separate release.
+
+## In-app email-code sign-in (REN-86 staging acceptance)
+
+The custom web sign-in supports email codes in addition to password and Google.
+It uses only an email-code factor returned by Clerk, verifies it in the app's
+Clerk client, and awaits session activation before navigating to the validated
+local return path. Invalid/expired codes, unavailable factors and incomplete
+verification do not activate a session. Additional required factors remain
+required; this change does not add an MFA completion UI.
+
+Use this in-app flow for retained synthetic staging users instead of signing in
+through the hosted Account Portal and assuming its session will transfer to the
+app. Leave third-party cookie protection on. Provider settings, production
+configuration, synthetic passwords and authorization boundaries are unchanged.
+The 30-second resend cooldown complements Clerk's own rate limits. Staging
+acceptance requires both the driver and authorized seller's populated workspace;
+provider sign-in alone is insufficient. No production release is authorized.
