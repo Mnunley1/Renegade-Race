@@ -39,6 +39,7 @@ const connectSecret = "whsec_connect_fixture"
 const client = new Stripe("sk_test_routing_fixture")
 const secrets = { platform: platformSecret, legacyConnect: legacySecret, connect: connectSecret }
 const confirmedEvents = new Map<string, unknown>()
+const canonicalFullSeatObjects = new Map<string, unknown>()
 let account = {
   id: "acct_host",
   object: "account",
@@ -57,6 +58,7 @@ let invoiceFailures = 0
 const keyFor = (id: string, accountId?: string) => `${accountId ?? "platform"}/${id}`
 beforeEach(() => {
   confirmedEvents.clear()
+  canonicalFullSeatObjects.clear()
   invoiceFailures = 0
   account = {
     ...account,
@@ -82,6 +84,23 @@ beforeEach(() => {
         Response.json(
           storedEvent ?? { error: { type: "invalid_request_error", message: "No such event" } },
           { status: storedEvent ? 200 : 404 }
+        )
+      )
+    }
+    if (
+      path.startsWith("/v1/payment_intents/pi_fullSeat") ||
+      path.startsWith("/v1/checkout/sessions/cs_test_fullSeat")
+    ) {
+      const resource = goodKey ? canonicalFullSeatObjects.get(path) : undefined
+      return Promise.resolve(
+        Response.json(
+          resource ?? {
+            error: {
+              type: "invalid_request_error",
+              message: "Canonical full-seat resource unavailable",
+            },
+          },
+          { status: resource ? 200 : 404 }
         )
       )
     }
@@ -113,6 +132,13 @@ async function setup() {
       user: await ctx.db.get(userId),
       receipts: await ctx.db.query("webhookEvents").collect(),
       payments: await ctx.db.query("payments").collect(),
+      seatBookings: await ctx.db.query("seatBookings").collect(),
+      seatRefundAttempts: await ctx.db.query("seatRefundAttempts").collect(),
+      coachingBookings: await ctx.db.query("coachingBookings").collect(),
+      invoices: await ctx.db.query("invoices").collect(),
+      fullAttempts: await ctx.db.query("paidSeatPaymentAttempts").collect(),
+      fullPurchases: await ctx.db.query("paidSeatPurchases").collect(),
+      fullReviews: await ctx.db.query("paidSeatPaymentReviews").collect(),
       audit: await ctx.db.query("auditLogs").collect(),
       cache: await ctx.runQuery(components.stripe.public.listPayments, {
         stripeCustomerId: "cus_proof",
@@ -441,4 +467,146 @@ it("rejects a signed non-event JSON value before provider or database effects", 
   expect(providerFetch).not.toHaveBeenCalled()
   expect((await state()).receipts).toEqual([])
   expect((await state()).cache).toEqual([])
+})
+
+const FULL_SEAT_EVENTS = [
+  "payment_intent.succeeded",
+  "payment_intent.payment_failed",
+  "payment_intent.processing",
+  "payment_intent.canceled",
+  "checkout.session.completed",
+  "checkout.session.expired",
+] as const
+function fullSeatEvent(type: (typeof FULL_SEAT_EVENTS)[number]) {
+  const isSession = type.startsWith("checkout.session.")
+  const succeeded = type === "payment_intent.succeeded" || type === "checkout.session.completed"
+  const expired = type === "checkout.session.expired"
+  const suffix = type.replaceAll(".", "").replaceAll("_", "")
+  const intentId = `pi_fullSeat${suffix}`
+  const sessionId = `cs_test_fullSeat${suffix}`
+  // Deliberate legacy poison: failure to intercept this discriminator would enter
+  // an unrelated invoice/seat path, not a safe v1 reconciliation.
+  const metadata = {
+    bookingType: "paid_seat_v1",
+    phase: "full",
+    paymentAttemptId: "unmatched-full-seat-attempt",
+    type: "custom_invoice",
+    invoiceId: "not-a-legacy-invoice",
+    seatBookingId: "not-a-legacy-seat-booking",
+  }
+  let intentStatus = "requires_payment_method"
+  if (succeeded) intentStatus = "succeeded"
+  else if (type === "payment_intent.processing") intentStatus = "processing"
+  else if (type === "payment_intent.canceled" || expired) intentStatus = "canceled"
+  const intent = {
+    id: intentId,
+    object: "payment_intent",
+    customer: "cus_proof",
+    amount: 10330,
+    amount_received: succeeded ? 10330 : 0,
+    currency: "usd",
+    created: 1,
+    livemode: false,
+    metadata,
+    status: intentStatus,
+  }
+  const session = {
+    id: sessionId,
+    object: "checkout.session",
+    customer: "cus_proof",
+    mode: "payment",
+    livemode: false,
+    metadata,
+    amount_total: 10330,
+    currency: "usd",
+    payment_intent: intentId,
+    status: expired ? "expired" : "complete",
+    payment_status: succeeded ? "paid" : "unpaid",
+  }
+  const body = event(`evt_fullSeat_${suffix}`, {
+    type,
+    data: { object: isSession ? session : intent },
+  })
+  return {
+    body,
+    intent,
+    session,
+    isSession,
+    succeeded,
+    resourcePath: isSession
+      ? `/v1/checkout/sessions/${sessionId}`
+      : `/v1/payment_intents/${intentId}`,
+  }
+}
+function retainFullSeatResources(fixture: ReturnType<typeof fullSeatEvent>) {
+  canonicalFullSeatObjects.set(`/v1/payment_intents/${fixture.intent.id}`, fixture.intent)
+  if (fixture.isSession) canonicalFullSeatObjects.set(fixture.resourcePath, fixture.session)
+}
+
+it.each(
+  FULL_SEAT_EVENTS
+)("routes signed full-seat %s through canonical v1 reconciliation without legacy fallthrough", async (type) => {
+  const { t, state } = await setup(),
+    fixture = fullSeatEvent(type)
+  retainFullSeatResources(fixture)
+  const delivered = structuredClone(fixture.body)
+  delivered.data.object.amount = 1
+  delivered.data.object.amount_total = 1
+  const response = await post(t, "platform", delivered, { canonical: fixture.body })
+  expect(response.status, await response.text()).toBe(200)
+  expect((await post(t, "platform", delivered, { canonical: fixture.body })).status).toBe(200)
+  const result = await state()
+  expect([
+    result.payments,
+    result.seatBookings,
+    result.seatRefundAttempts,
+    result.coachingBookings,
+    result.invoices,
+    result.fullAttempts,
+    result.fullPurchases,
+  ]).toEqual([[], [], [], [], [], [], []])
+  expect(result.receipts).toHaveLength(1)
+  expect(result.receipts[0]?.eventType).toBe(
+    `paid_seat_v1.${fixture.isSession ? "session" : "intent"}`
+  )
+  expect(result.fullReviews).toHaveLength(fixture.succeeded ? 1 : 0)
+  if (fixture.succeeded)
+    expect(result.fullReviews[0]).toMatchObject({
+      paymentIntentId: fixture.intent.id,
+      amountCents: 10330,
+      currency: "usd",
+      status: "held",
+    })
+  expect(
+    providerFetch.mock.calls.some(
+      ([input]) => new URL(String(input)).pathname === fixture.resourcePath
+    )
+  ).toBe(true)
+  expect(providerFetch.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(
+    true
+  )
+})
+it.each(
+  FULL_SEAT_EVENTS
+)("keeps signed full-seat %s retryable when canonical resource lookup is unavailable", async (type) => {
+  const { t, state } = await setup(),
+    fixture = fullSeatEvent(type),
+    before = await state()
+  expect((await post(t, "platform", fixture.body)).status).toBe(500)
+  expect(await state()).toEqual(before)
+  retainFullSeatResources(fixture)
+  const response = await post(t, "platform", fixture.body)
+  expect(response.status, await response.text()).toBe(200)
+  const result = await state()
+  expect([
+    result.payments,
+    result.seatBookings,
+    result.seatRefundAttempts,
+    result.coachingBookings,
+    result.invoices,
+    result.fullAttempts,
+    result.fullPurchases,
+  ]).toEqual([[], [], [], [], [], [], []])
+  expect(result.receipts).toHaveLength(1)
+  expect(result.fullReviews).toHaveLength(fixture.succeeded ? 1 : 0)
 })

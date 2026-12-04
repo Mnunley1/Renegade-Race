@@ -533,3 +533,31 @@ Deploy the additive backend before staging frontends. No schema or financial-dat
 migration is required. Verify guest reading, two-user commenting, follow/profile
 navigation and post/comment counts, plus invoice sign-in and paid balance, on the
 same staging revision. Production remains unchanged until a separate release.
+
+## In-app email-code sign-in (REN-86 staging acceptance)
+
+The custom web sign-in supports email codes in addition to password and Google.
+It uses only an email-code factor returned by Clerk, verifies it in the app's
+Clerk client, and awaits session activation before navigating to the validated
+local return path. Invalid/expired codes, unavailable factors and incomplete
+verification do not activate a session. Additional required factors remain
+required; this change does not add an MFA completion UI.
+
+Use this in-app flow for retained synthetic staging users instead of signing in
+through the hosted Account Portal and assuming its session will transfer to the
+app. Leave third-party cookie protection on. Provider settings, production
+configuration, synthetic passwords and authorization boundaries are unchanged.
+The 30-second resend cooldown complements Clerk's own rate limits. Staging
+acceptance requires both the driver and authorized seller's populated workspace;
+provider sign-in alone is insufficient. No production release is authorized.
+
+## Gated full-payment seat engine (REN-84)
+
+See [full-payment checkout and recovery](paid-seat-checkout.md) for the additive
+backend-first staging deployment, disabled agreement boundary, refund dependencies
+and required provider acceptance before payment enablement. Passing the local
+engine tests or deploying this slice does not authorize a payable seat checkout.
+
+Full-payment refund changes follow the same backend-first staging workflow. The
+[operator refund contract](full-seat-refunds.md) preserves checkout gating and all
+existing holds; evidence-only dispositions never authorize a payout release.

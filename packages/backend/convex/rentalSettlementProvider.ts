@@ -50,9 +50,42 @@ export async function readSettlementEvidence(
   compensatingTransferIds: string[] = []
 ): Promise<SettlementEvidence> {
   const charge = await getRentalCharge(stripe, payment)
+  return readChargeSettlementEvidence(stripe, payment, charge, {
+    refundId,
+    compensatingTransferIds,
+  })
+}
+
+/** Shared destination-charge evidence reader. GET requests only; caller binds the charge. */
+export async function readChargeSettlementEvidence(
+  stripe: Stripe,
+  payment: {
+    _id: string
+    ownerId: string
+    currency: string
+    stripeAccountId?: string
+    stripeTransferId?: string
+    platformFee: number
+    processingFee?: number
+    ownerAmount: number
+  },
+  charge: Stripe.Charge,
+  {
+    refundId,
+    compensatingTransferIds = [],
+    allowEmptyRefunds = false,
+    allowMixedTerminalRefunds = false,
+  }: {
+    refundId?: string
+    compensatingTransferIds?: string[]
+    allowEmptyRefunds?: boolean
+    allowMixedTerminalRefunds?: boolean
+  }
+): Promise<SettlementEvidence> {
   const refunds = refundObservations(await readRefunds(stripe, charge.id), charge)
   const refund = refunds.find((r) => r.refundId === refundId)
-  if (!refund) throwError(ErrorCode.NOT_FOUND, "Refund is missing from the verified charge")
+  if (!(refund || (allowEmptyRefunds && !refundId && refunds.length === 0)))
+    throwError(ErrorCode.NOT_FOUND, "Refund is missing from the verified charge")
   const evidence: SettlementEvidence = {
     observedAt: Date.now(),
     stripeChargeId: charge.id,
@@ -62,8 +95,8 @@ export async function readSettlementEvidence(
     destinationAccountId: id(charge.transfer_data?.destination),
     currency: charge.currency,
     capturedAmount: charge.amount_captured,
-    refundAmount: refund.amount,
-    failureBalanceTransactionId: refund.failureBalanceTransactionId,
+    refundAmount: refund?.amount ?? 0,
+    failureBalanceTransactionId: refund?.failureBalanceTransactionId,
     transferReversalIds: [],
     feeRefundIds: [],
     bindingVerified: false,
@@ -388,14 +421,24 @@ export async function readSettlementEvidence(
       transfer.amount - fee.amount - reversed + feeReturned + compensation
     const allSucceeded = refunds.every((r) => r.status === "succeeded")
     const allFailed = refunds.every((r) => r.status === "failed" || r.status === "canceled")
-    if (!(allSucceeded || allFailed))
+    const mixedTerminal =
+      allowMixedTerminalRefunds &&
+      refunds.every((r) => ["succeeded", "failed", "canceled"].includes(r.status))
+    if (!(allSucceeded || allFailed || mixedTerminal))
       throw new Error(
         "Mixed or pending refund fee attribution is unverifiable; independent provider evidence is required"
       )
+    // Opt-in callers must supply an independent commercial allocation for a
+    // terminal mixed outcome; never certify a guessed zero difference here.
     evidence.expectedHostAllocation = allFailed
       ? payment.ownerAmount
-      : transfer.amount - fee.amount - reversed + feeReturned
-    evidence.differenceCents = evidence.expectedHostAllocation - evidence.currentHostAllocation
+      : allSucceeded
+        ? transfer.amount - fee.amount - reversed + feeReturned
+        : null
+    evidence.differenceCents =
+      evidence.expectedHostAllocation === null
+        ? null
+        : evidence.expectedHostAllocation - evidence.currentHostAllocation
     evidence.allocationVerifiable = true
     // Re-read terminal refund identity/status after ledger reads. A concurrent transition requires refresh.
     const finalRefunds = refundObservations(await readRefunds(stripe, charge.id), charge)

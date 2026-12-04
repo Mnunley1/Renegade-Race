@@ -1,4 +1,6 @@
+import { assertLegacyAdmission } from "./paidSeatInventoryRules"
 import { isAdminIdentity } from "./admin"
+import { requireSeatCapability, isSeatCapability } from "./seatAuthorization"
 import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import type { MutationCtx, QueryCtx } from "./_generated/server"
@@ -43,6 +45,15 @@ export async function requireIdentity(ctx: QueryCtx) {
     throwError(ErrorCode.AUTH_REQUIRED, "Not authenticated")
   }
   return identity
+}
+
+/** Paid-seat business authority is explicit; sporting/Clerk roles do not grant it. */
+export function requireFinancialTeamManager(ctx: QueryCtx, teamId: Id<"teams">, userId: string) {
+  return requireSeatCapability(ctx, teamId, userId, "manage")
+}
+
+export function isFinancialTeamManager(ctx: QueryCtx, teamId: Id<"teams">, userId: string) {
+  return isSeatCapability(ctx, teamId, userId, "manage")
 }
 
 export async function requireTeamManager(
@@ -216,6 +227,13 @@ export async function promoteOldestWaitlisted(
     return null
   }
 
+  // A persistent v1 pool permanently owns new admission for this canonical car.
+  // Legacy financial history/support remains available, but no new pending hold.
+  try {
+    await assertLegacyAdmission(ctx, offering.teamCarId)
+  } catch {
+    return null
+  }
   const inventory = await getOfferingInventory(ctx, offering)
   if (inventory.remaining <= 0) {
     return null

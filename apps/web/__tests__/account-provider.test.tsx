@@ -35,9 +35,11 @@ vi.mock("@clerk/nextjs", () => ({
       isSignedIn: !!userId,
       orgId: mock.orgId,
       orgRole: mock.orgRole,
-      getToken: () => {
-        mock.getToken(userId)
-        return Promise.resolve(`synthetic-token-${userId}`)
+      getToken: (options: { template?: string; skipCache?: boolean }) => {
+        mock.getToken(userId, options)
+        return Promise.resolve(
+          options.skipCache ? `fresh-token-${userId}-${mock.orgId}` : "cached-personal-token"
+        )
       },
     }
   },
@@ -81,6 +83,7 @@ function AccountPage() {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_TEAM_ORGANIZATIONS_ENABLED", "true")
   mock.userId = "account-a"
   mock.orgId = null
   mock.orgRole = null
@@ -90,7 +93,10 @@ beforeEach(() => {
   mock.getToken.mockClear()
   mock.clearAuth.mockClear()
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+})
 
 it("requires a fresh backend handshake when switching directly between signed-in accounts", async () => {
   const view = render(<AccountPage />)
@@ -107,7 +113,10 @@ it("requires a fresh backend handshake when switching directly between signed-in
   await act(async () => staleCallback(true))
   expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
   await mock.tokenFetchers.at(-1)!({ forceRefreshToken: true })
-  expect(mock.getToken).toHaveBeenLastCalledWith("account-b")
+  expect(mock.getToken).toHaveBeenLastCalledWith("account-b", {
+    template: "convex",
+    skipCache: true,
+  })
   await act(async () => mock.callbacks.at(-1)?.(true))
   expect(screen.getByText("Private data for account-b")).toBeInTheDocument()
   expect(mock.clients).toBe(1)
@@ -153,4 +162,32 @@ it("requires a fresh handshake on organization switches and role changes for the
   mock.orgRole = null
   view.rerender(<AccountPage />)
   expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
+})
+
+it("uses fresh organization claims for the first backend handshake instead of a cached personal JWT", async () => {
+  const view = render(<AccountPage />)
+  mock.orgId = "org-new-team"
+  mock.orgRole = "org:admin"
+  view.rerender(<AccountPage />)
+  expect(screen.queryByText(PRIVATE_DATA)).not.toBeInTheDocument()
+  const token = await mock.tokenFetchers.at(-1)!({ forceRefreshToken: false })
+  expect(token).toBe("fresh-token-account-a-org-new-team")
+  expect(mock.getToken).toHaveBeenLastCalledWith("account-a", {
+    template: "convex",
+    skipCache: true,
+  })
+  await act(async () => mock.callbacks.at(-1)?.(true))
+  expect(screen.getByText("Private data for account-a")).toBeInTheDocument()
+})
+
+it("retains the standard token cache policy when organization workspaces are disabled", async () => {
+  vi.stubEnv("NEXT_PUBLIC_TEAM_ORGANIZATIONS_ENABLED", "false")
+  render(<AccountPage />)
+  expect(await mock.tokenFetchers.at(-1)!({ forceRefreshToken: false })).toBe(
+    "cached-personal-token"
+  )
+  expect(mock.getToken).toHaveBeenLastCalledWith("account-a", {
+    template: "convex",
+    skipCache: false,
+  })
 })

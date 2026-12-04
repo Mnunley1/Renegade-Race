@@ -19,7 +19,33 @@ export function safeReturnPath(value: string | null): string {
   }
 }
 
-export function authReturnLink(path: string, returnPath: string): string {
+export type ClerkTicketContext = { ticket: string; status: string | null }
+
+/** The ticket is opaque. Only Clerk can verify its identity and invitation. */
+export function readClerkTicket(params: Pick<URLSearchParams, "get">): ClerkTicketContext | null {
+  const ticket = params.get("__clerk_ticket")
+  return ticket ? { ticket, status: params.get("__clerk_status") } : null
+}
+
+/** Keep the ticket in component memory while removing it from the address/history entry. */
+export function stripClerkTicketFromAddress() {
+  const url = new URL(window.location.href)
+  url.searchParams.delete("__clerk_ticket")
+  url.searchParams.delete("__clerk_status")
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`)
+}
+
+export function authReturnLink(
+  path: string,
+  returnPath: string,
+  ticketContext?: ClerkTicketContext | null
+): string {
   const safePath = safeReturnPath(returnPath)
-  return safePath === "/" ? path : `${path}?${new URLSearchParams({ redirect_url: safePath })}`
+  const query = new URLSearchParams()
+  if (safePath !== "/") query.set("redirect_url", safePath)
+  if (ticketContext) {
+    query.set("__clerk_ticket", ticketContext.ticket)
+    if (ticketContext.status) query.set("__clerk_status", ticketContext.status)
+  }
+  return query.size ? `${path}?${query}` : path
 }

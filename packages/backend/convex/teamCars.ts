@@ -1,3 +1,4 @@
+import { requireSeatSeller } from "./seatAuthorization"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { mutation, query } from "./_generated/server"
@@ -10,7 +11,7 @@ import {
   isEnduranceRaceEvent,
   omitHostUserId,
   requireIdentity,
-  requireTeamManager,
+  requireFinancialTeamManager,
   toPublicTeamListing,
 } from "./seatHelpers"
 import { requireVehicleYear } from "./vehicleYear"
@@ -33,7 +34,7 @@ const offeringArgs = {
 }
 
 async function requireActiveEventAndTeam(ctx: any, teamId: any, raceEventId: any, userId: string) {
-  const { team } = await requireTeamManager(ctx, teamId, userId)
+  const { team, association } = await requireFinancialTeamManager(ctx, teamId, userId)
   if (!team.isActive) {
     throwError(ErrorCode.INVALID_STATUS, "Team is not active")
   }
@@ -51,7 +52,7 @@ async function requireActiveEventAndTeam(ctx: any, teamId: any, raceEventId: any
     throwError(ErrorCode.INVALID_STATUS, "Race series is not active")
   }
 
-  return { team, event, series }
+  return { team, event, series, sellerId: association.sellerId }
 }
 
 export const create = mutation({
@@ -73,7 +74,7 @@ export const create = mutation({
       throws: true,
     })
 
-    const { team } = await requireActiveEventAndTeam(
+    const { sellerId } = await requireActiveEventAndTeam(
       ctx,
       args.teamId,
       args.raceEventId,
@@ -90,7 +91,7 @@ export const create = mutation({
     const teamCarId = await ctx.db.insert("teamCars", {
       teamId: args.teamId,
       raceEventId: args.raceEventId,
-      hostUserId: team.ownerId,
+      hostUserId: sellerId,
       carNumber: args.carNumber ? sanitizeShortText(args.carNumber) : undefined,
       carClass: args.carClass ? sanitizeShortText(args.carClass) : undefined,
       make,
@@ -134,7 +135,7 @@ export const createWithOffering = mutation({
       throws: true,
     })
 
-    const { team } = await requireActiveEventAndTeam(
+    const { sellerId } = await requireActiveEventAndTeam(
       ctx,
       args.teamId,
       args.raceEventId,
@@ -158,7 +159,7 @@ export const createWithOffering = mutation({
     const teamCarId = await ctx.db.insert("teamCars", {
       teamId: args.teamId,
       raceEventId: args.raceEventId,
-      hostUserId: team.ownerId,
+      hostUserId: sellerId,
       carNumber: args.carNumber ? sanitizeShortText(args.carNumber) : undefined,
       carClass: args.carClass ? sanitizeShortText(args.carClass) : undefined,
       make,
@@ -174,7 +175,7 @@ export const createWithOffering = mutation({
       teamCarId,
       raceEventId: args.raceEventId,
       teamId: args.teamId,
-      hostUserId: team.ownerId,
+      hostUserId: sellerId,
       title,
       description: args.offering.description
         ? sanitizeMessage(args.offering.description)
@@ -220,7 +221,8 @@ export const update = mutation({
     if (!teamCar) {
       throwError(ErrorCode.NOT_FOUND, "Team car not found")
     }
-    await requireTeamManager(ctx, teamCar.teamId, identity.subject)
+    await requireFinancialTeamManager(ctx, teamCar.teamId, identity.subject)
+    await requireSeatSeller(ctx, teamCar.teamId, teamCar.hostUserId)
     if (args.year !== undefined && !Object.is(args.year, teamCar.year))
       requireVehicleYear(args.year)
 

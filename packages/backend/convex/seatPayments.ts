@@ -1,3 +1,6 @@
+import { requestSeatPhaseRefund } from "./seatRefundProvider"
+import { assertAccountsAvailable } from "./accountDeletionGuards"
+import { requireSeatSeller } from "./seatAuthorization"
 import { v } from "convex/values"
 import Stripe from "stripe"
 import { internal } from "./_generated/api"
@@ -13,12 +16,9 @@ import {
 import { reserveAccountOperation, withAccountOperation } from "./accountOperations"
 import { ErrorCode, throwError } from "./errors"
 import { getWebUrl } from "./helpers"
-import { logError } from "./logger"
 import {
   buildDestinationChargeAmounts,
   calculatePlatformFeeAmount,
-  calculateRefundAmount,
-  grossUpForStripeCardFees,
   resolvePlatformFeePercentage,
 } from "./pricing"
 import { rateLimiter } from "./rateLimiter"
@@ -152,6 +152,23 @@ export const getBookingForPayment = internalQuery({
   },
 })
 
+export const assertCheckoutAuthority = internalQuery({
+  args: { bookingId: v.id("seatBookings"), driverId: v.string() },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get(args.bookingId)
+    if (!booking || booking.driverId !== args.driverId)
+      throwError(ErrorCode.FORBIDDEN, "Only the driver on this booking can pay")
+    const driver = await ctx.db
+      .query("users")
+      .withIndex("by_external_id", (q) => q.eq("externalId", args.driverId))
+      .unique()
+    if (!driver || driver.isBanned)
+      throwError(ErrorCode.FORBIDDEN, "Paid-seat driver is unavailable")
+    await assertAccountsAvailable(ctx, args.driverId, booking.hostUserId)
+    await requireSeatSeller(ctx, booking.teamId, booking.hostUserId)
+  },
+})
+
 async function loadPayableBooking(ctx: ActionCtx, bookingId: Id<"seatBookings">, driverId: string) {
   const booking = await ctx.runQuery(internal.seatPayments.getBookingForPayment, { bookingId })
   if (!booking) {
@@ -192,6 +209,10 @@ async function startCheckout(
   }
   await rateLimiter.limit(ctx, "processPayment", { key: identity.subject, throws: true })
 
+  await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+    bookingId,
+    driverId: identity.subject,
+  })
   const booking = await loadPayableBooking(ctx, bookingId, identity.subject)
   assertPhasePayable(booking, phase)
 
@@ -224,6 +245,10 @@ async function startCheckout(
         })
 
       const stripe = getStripe()
+      await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+        bookingId,
+        driverId: identity.subject,
+      })
       beforeProviderMutation()
       const customerId = await billingCustomerId(ctx, stripe, identity)
 
@@ -244,6 +269,10 @@ async function startCheckout(
       }
 
       await assertPayoutAccountNotRevoked(ctx, destination)
+      await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+        bookingId,
+        driverId: identity.subject,
+      })
       const session = await stripe.checkout.sessions.create(
         {
           customer: customerId,
@@ -300,6 +329,10 @@ async function startCheckout(
       })
 
       await assertPayoutAccountNotRevoked(ctx, destination)
+      await ctx.runQuery(internal.seatPayments.assertCheckoutAuthority, {
+        bookingId,
+        driverId: identity.subject,
+      })
       return { sessionId: session.id, url: session.url }
     }
   )
@@ -329,6 +362,7 @@ export const recordCheckoutSession = internalMutation({
   handler: async (ctx, args) => {
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) return
+    await requireSeatSeller(ctx, booking.teamId, booking.hostUserId)
     const now = Date.now()
     if (args.phase === "deposit") {
       if (booking.status !== "approved")
@@ -447,11 +481,12 @@ async function refuseCapturedPayment(
   await ctx.scheduler.runAfter(0, internal.seatPayments.refundSeatBooking, {
     bookingId: booking._id,
     reason,
+    phase,
   })
   await notifyPayment(ctx, {
     userId: booking.driverId,
     type: "seat_cancelled",
-    title: "Seat payment refunded",
+    title: "Seat refund requested",
     message: reason,
     link: "/trips",
     bookingId: booking._id,
@@ -488,8 +523,8 @@ async function applyDepositSuccess(
       phase: "deposit",
       stripePaymentIntentId: args.stripePaymentIntentId,
       reason: spotGone
-        ? "This seat was already taken — payment refunded in full."
-        : "This seat was no longer available — payment refunded in full.",
+        ? "This seat was already taken — full refund requested."
+        : "This seat was no longer available — full refund requested.",
     })
     return
   }
@@ -543,7 +578,7 @@ async function applyBalanceSuccess(
       booking,
       phase: "balance",
       stripePaymentIntentId: args.stripePaymentIntentId,
-      reason: "The seat balance could not be applied — payment refunded in full.",
+      reason: "The seat balance could not be applied — full refund requested.",
     })
     return
   }
@@ -712,124 +747,30 @@ export const ingestPaymentIntentEvent = internalMutation({
   },
 })
 
-export const markPaymentsRefunded = internalMutation({
-  args: {
-    bookingId: v.id("seatBookings"),
-    refundDeposit: v.boolean(),
-    refundBalance: v.boolean(),
-    reason: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const booking = await ctx.db.get(args.bookingId)
-    if (!booking) return
-    const now = Date.now()
-    await ctx.db.patch(args.bookingId, {
-      updatedAt: now,
-      ...(args.refundDeposit ? { depositPaymentStatus: "refunded" as const } : {}),
-      ...(args.refundBalance ? { balancePaymentStatus: "refunded" as const } : {}),
-      ...(booking.cancellationReason ? {} : { cancellationReason: args.reason }),
-    })
-  },
-})
-
-async function refundCapturedCharge(
-  stripe: Stripe,
-  args: {
-    paymentIntentId: string
-    capturedCents: number
-    percentage: number
-    idempotencyKey: string
-  }
-): Promise<boolean> {
-  // Refund a share of the grossed-up charge (listing + card processing), not only the
-  // listing. refund_application_fee then returns that same share of the application
-  // fee, so the platform fee comes back proportionally without recomputing it.
-  const chargeAmountCents = grossUpForStripeCardFees(args.capturedCents)
-  const amount =
-    args.percentage >= 100 ? undefined : calculateRefundAmount(chargeAmountCents, args.percentage)
-  if (amount === 0) return false
-  await stripe.refunds.create(
-    {
-      payment_intent: args.paymentIntentId,
-      ...(amount === undefined ? {} : { amount }),
-      reverse_transfer: true,
-      refund_application_fee: true,
-      reason: "requested_by_customer",
-    },
-    { idempotencyKey: args.idempotencyKey }
-  )
-  return true
-}
-
-/**
- * Refund captured seat PaymentIntents.
- * `refundPercentage` defaults to 100 so lost-spot refunds stay full.
- * A partial amount is that percentage of the grossed-up charge (listing plus the
- * card-processing pass-through). `refund_application_fee: true` tells Stripe to
- * refund the application fee in proportion to the charge amount refunded, which
- * returns the platform fee at the same percentage without recomputing it.
- * A full refund omits `amount` so Stripe returns the entire PaymentIntent.
- * Vehicle rentals intentionally keep the fee on partials; seats do not.
- * `reverse_transfer` likewise returns a proportional share of the Connect transfer.
- */
+/** Every seat refund is durably reserved and reconciled; no optimistic status writes. */
 export const refundSeatBooking = internalAction({
   args: {
     bookingId: v.id("seatBookings"),
     reason: v.string(),
     refundPercentage: v.optional(v.number()),
+    phase: v.optional(v.union(v.literal("deposit"), v.literal("balance"))),
   },
   handler: async (ctx, args): Promise<void> => {
+    const percentage = args.refundPercentage ?? 100
+    if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100)
+      throw new Error("Seat refund percentage must be greater than zero and at most 100")
+    const plan = await ctx.runMutation(internal.seatRefunds.planRefund, {
+      bookingId: args.bookingId,
+      percentage,
+      reason: args.reason,
+      phase: args.phase,
+    })
     const booking = await ctx.runQuery(internal.seatPayments.getBookingForPayment, {
       bookingId: args.bookingId,
     })
     if (!booking) return
-
-    await ctx.runMutation(internal.accountOperations.begin, {
-      key: `seat-refund:${booking._id}`,
-      subjects: [booking.driverId, booking.hostUserId],
-    })
-    const percentage = args.refundPercentage ?? 100
-    const stripe = getStripe()
-    let refundedDeposit = false
-    let refundedBalance = false
-
-    if (booking.stripeDepositPaymentIntentId && booking.depositPaymentStatus === "paid") {
-      try {
-        refundedDeposit = await refundCapturedCharge(stripe, {
-          paymentIntentId: booking.stripeDepositPaymentIntentId,
-          capturedCents: booking.depositCents,
-          percentage,
-          idempotencyKey: `rf_seat_deposit_${args.bookingId}`,
-        })
-      } catch (error) {
-        logError(error, "Failed to refund seat deposit")
-      }
+    for (const planned of plan.phases) {
+      await requestSeatPhaseRefund(ctx, { booking, phase: planned.phase }, percentage, args.reason)
     }
-
-    if (booking.stripeBalancePaymentIntentId && booking.balancePaymentStatus === "paid") {
-      try {
-        refundedBalance = await refundCapturedCharge(stripe, {
-          paymentIntentId: booking.stripeBalancePaymentIntentId,
-          capturedCents: booking.balanceCents,
-          percentage,
-          idempotencyKey: `rf_seat_balance_${args.bookingId}`,
-        })
-      } catch (error) {
-        logError(error, "Failed to refund seat balance")
-      }
-    }
-
-    const refundBalanceBookkeeping =
-      refundedDeposit &&
-      !booking.stripeBalancePaymentIntentId &&
-      booking.balancePaymentStatus === "paid"
-    if (!(refundedDeposit || refundedBalance || refundBalanceBookkeeping)) return
-
-    await ctx.runMutation(internal.seatPayments.markPaymentsRefunded, {
-      bookingId: args.bookingId,
-      refundDeposit: refundedDeposit,
-      refundBalance: refundedBalance || refundBalanceBookkeeping,
-      reason: args.reason,
-    })
   },
 })

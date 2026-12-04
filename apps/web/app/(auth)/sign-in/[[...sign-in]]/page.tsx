@@ -8,9 +8,14 @@ import { Label } from "@workspace/ui/components/label"
 import { Separator } from "@workspace/ui/components/separator"
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useMemo, useState } from "react"
-import { authReturnLink, safeReturnPath } from "@/lib/auth-return"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  authReturnLink,
+  readClerkTicket,
+  safeReturnPath,
+  stripClerkTicketFromAddress,
+} from "@/lib/auth-return"
 
 type ClerkError = {
   errors?: Array<{ message: string }>
@@ -24,24 +29,97 @@ function SignInPageContent() {
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [useEmailCode, setUseEmailCode] = useState(false)
+  const [emailAddressId, setEmailAddressId] = useState<string | null>(null)
+  const [code, setCode] = useState("")
+  const [resendPending, setResendPending] = useState(false)
+  const router = useRouter()
+  const codeInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (emailAddressId) codeInput.current?.focus()
+  }, [emailAddressId])
+
+  useEffect(() => {
+    if (!resendPending) return
+    const timeout = window.setTimeout(() => setResendPending(false), 30_000)
+    return () => window.clearTimeout(timeout)
+  }, [resendPending])
   const searchParams = useSearchParams()
+  const [ticketContext] = useState(() => readClerkTicket(searchParams))
+  const attemptedTicket = useRef(false)
+  const [ticketRetry, setTicketRetry] = useState(0)
+  const mounted = useRef(true)
+  const signedIn = useRef(isSignedIn)
+
+  useLayoutEffect(() => {
+    signedIn.current = isSignedIn
+  }, [isSignedIn])
+
+  useLayoutEffect(() => {
+    mounted.current = true
+    if (ticketContext) stripClerkTicketFromAddress()
+    return () => {
+      mounted.current = false
+    }
+  }, [ticketContext])
 
   // Memoize redirect URL to avoid recalculating
   const redirectUrl = useMemo(
-    () => safeReturnPath(searchParams.get("redirect_url")),
-    [searchParams]
+    () =>
+      safeReturnPath(
+        searchParams.get("redirect_url") || (ticketContext ? "/motorsports/organization" : null)
+      ),
+    [searchParams, ticketContext]
   )
+
+  useEffect(() => {
+    if (!(ticketContext && isLoaded && userLoaded) || isSignedIn || attemptedTicket.current) return
+    if (ticketContext.status === "sign_up" || ticketContext.status === "complete") return
+    attemptedTicket.current = true
+    if (ticketContext.status && ticketContext.status !== "sign_in") {
+      setError("This invitation link is not valid. Ask your team admin for a new invitation.")
+      return
+    }
+    setIsLoading(true)
+    setError("")
+    void (async () => {
+      try {
+        const result = await signIn.create({ strategy: "ticket", ticket: ticketContext.ticket })
+        if (result.status !== "complete" || !result.createdSessionId) {
+          throw new Error(
+            "Additional sign-in verification is required. Open the original invitation again to continue."
+          )
+        }
+        if (!mounted.current) return
+        // A different sign-in may complete while this ticket is being verified.
+        if (signedIn.current) {
+          setIsLoading(false)
+          return
+        }
+        await setActive({ session: result.createdSessionId })
+        if (mounted.current) window.location.href = redirectUrl
+      } catch {
+        if (mounted.current) {
+          setError(
+            "Unable to use this sign-in link. It may have expired or already been used. Try again or ask your team admin for a new invitation."
+          )
+          setIsLoading(false)
+        }
+      }
+    })()
+  }, [ticketContext, isLoaded, userLoaded, isSignedIn, signIn, setActive, redirectUrl, ticketRetry])
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (userLoaded && isSignedIn) {
-      window.location.href = redirectUrl
+    if (userLoaded && isSignedIn && !ticketContext) {
+      router.push(redirectUrl)
     }
-  }, [isSignedIn, userLoaded, redirectUrl])
+  }, [isSignedIn, userLoaded, redirectUrl, ticketContext, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isLoaded) {
+    if (!(isLoaded && signIn) || isLoading) {
       return
     }
 
@@ -49,24 +127,88 @@ function SignInPageContent() {
     setError("")
 
     try {
-      const result = await signIn.create({
-        identifier: email,
-        password,
-      })
+      if (useEmailCode && !emailAddressId) {
+        const attempt = await signIn.create({ identifier: email })
+        const factor = attempt.supportedFirstFactors?.find(
+          (factor) => factor.strategy === "email_code"
+        )
+        if (attempt.status !== "needs_first_factor" || factor?.strategy !== "email_code") {
+          setError(
+            "Email-code sign-in is not available for this account. Use another sign-in method."
+          )
+          return
+        }
+        await signIn.prepareFirstFactor({
+          strategy: "email_code",
+          emailAddressId: factor.emailAddressId,
+        })
+        setEmailAddressId(factor.emailAddressId)
+        setResendPending(true)
+        return
+      }
 
-      if (result.status === "complete") {
+      const result = useEmailCode
+        ? await signIn.attemptFirstFactor({ strategy: "email_code", code })
+        : await signIn.create({ identifier: email, password })
+
+      if (result.status === "complete" && result.createdSessionId) {
         await setActive({ session: result.createdSessionId })
-        // Use window.location for full page navigation to ensure auth state is updated
-        window.location.href = redirectUrl
+        router.push(redirectUrl)
       } else {
-        setError("Unable to sign in. Please try again.")
-        setIsLoading(false)
+        setError(
+          "Additional verification is required. Use another sign-in method or contact support."
+        )
       }
     } catch (err: unknown) {
       const clerkError = err as ClerkError
       setError(clerkError?.errors?.[0]?.message || "Failed to sign in")
+    } finally {
       setIsLoading(false)
     }
+  }
+
+  const resendCode = async () => {
+    if (!(isLoaded && signIn && emailAddressId) || resendPending || isLoading) return
+    setIsLoading(true)
+    setError("")
+    try {
+      await signIn.prepareFirstFactor({ strategy: "email_code", emailAddressId })
+      setCode("")
+      setResendPending(true)
+    } catch (err: unknown) {
+      setError((err as ClerkError)?.errors?.[0]?.message || "Unable to resend the code. Try again.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const resetMethod = (emailCode: boolean) => {
+    setUseEmailCode(emailCode)
+    setEmailAddressId(null)
+    setCode("")
+    setPassword("")
+    setError("")
+    setResendPending(false)
+  }
+
+  let submitLabel = "Sign in"
+  if (useEmailCode) submitLabel = emailAddressId ? "Verify and sign in" : "Send sign-in code"
+  if (isLoading) submitLabel = "Please wait..."
+
+  if (ticketContext) {
+    return (
+      <TicketSignInPanel
+        context={ticketContext}
+        error={error}
+        isSignedIn={!!isSignedIn}
+        loading={isLoading || !isLoaded || !userLoaded}
+        onRetry={() => {
+          attemptedTicket.current = false
+          setTicketRetry((value) => value + 1)
+        }}
+        redirectUrl={redirectUrl}
+      />
+    )
   }
 
   return (
@@ -82,7 +224,10 @@ function SignInPageContent() {
         <CardContent className="p-6">
           <form className="space-y-4 sm:space-y-6" onSubmit={handleSubmit}>
             {error && (
-              <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-destructive text-xs sm:p-3 sm:text-sm">
+              <div
+                className="rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-destructive text-xs sm:p-3 sm:text-sm"
+                role="alert"
+              >
                 {error}
               </div>
             )}
@@ -94,8 +239,9 @@ function SignInPageContent() {
               <div className="relative">
                 <Mail className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  autoComplete="email"
                   className="pl-10"
-                  disabled={isLoading}
+                  disabled={isLoading || Boolean(emailAddressId)}
                   id="email"
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
@@ -106,48 +252,110 @@ function SignInPageContent() {
               </div>
             </div>
 
-            <div className="space-y-1.5 sm:space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm" htmlFor="password">
-                  Password
-                </Label>
-                <Link
-                  className="font-medium text-primary text-xs transition-colors hover:text-primary/80 sm:text-sm"
-                  href="/reset-password"
-                >
-                  Forgot password?
-                </Link>
+            {!useEmailCode && (
+              <div className="space-y-1.5 sm:space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm" htmlFor="password">
+                    Password
+                  </Label>
+                  <Link
+                    className="font-medium text-primary text-xs transition-colors hover:text-primary/80 sm:text-sm"
+                    href="/reset-password"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+                <div className="relative">
+                  <Lock className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    autoComplete="current-password"
+                    className="pr-10 pl-10"
+                    disabled={isLoading}
+                    id="password"
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    required
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                  />
+                  <button
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      setShowPassword(!showPassword)
+                    }}
+                    type="button"
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
               </div>
-              <div className="relative">
-                <Lock className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            )}
+            {useEmailCode && emailAddressId && (
+              <div className="space-y-2">
+                <Label htmlFor="verification-code">Verification code</Label>
+                <p aria-live="polite" className="text-muted-foreground text-sm">
+                  Enter the code sent to your email.
+                </p>
                 <Input
-                  className="pr-10 pl-10"
+                  autoComplete="one-time-code"
                   disabled={isLoading}
-                  id="password"
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  id="verification-code"
+                  inputMode="numeric"
+                  maxLength={6}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+                  pattern="[0-9]{6}"
+                  ref={codeInput}
                   required
-                  type={showPassword ? "text" : "password"}
-                  value={password}
+                  value={code}
                 />
-                <button
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    setShowPassword(!showPassword)
-                  }}
-                  type="button"
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
               </div>
-            </div>
-
-            <Button className="w-full" disabled={isLoading} size="lg" type="submit">
-              {isLoading ? "Signing in..." : "Sign in"}
+            )}
+            <Button
+              className="w-full"
+              disabled={isLoading || !isLoaded || (Boolean(emailAddressId) && code.length !== 6)}
+              size="lg"
+              type="submit"
+            >
+              {submitLabel}
               <ArrowRight className="ml-2 size-4" />
             </Button>
           </form>
+          {useEmailCode && emailAddressId && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                disabled={isLoading || resendPending}
+                onClick={resendCode}
+                type="button"
+                variant="outline"
+              >
+                Resend code
+              </Button>
+              <Button
+                disabled={isLoading}
+                onClick={() => resetMethod(true)}
+                type="button"
+                variant="ghost"
+              >
+                Change email
+              </Button>
+              {resendPending && (
+                <p aria-live="polite" className="w-full text-muted-foreground text-xs">
+                  You can request another code after 30 seconds.
+                </p>
+              )}
+            </div>
+          )}
+          <Button
+            className="mt-4 w-full"
+            disabled={isLoading}
+            onClick={() => resetMethod(!useEmailCode)}
+            type="button"
+            variant="ghost"
+          >
+            {useEmailCode ? "Use a password instead" : "Use an email code instead"}
+          </Button>
         </CardContent>
 
         <CardFooter className="flex flex-col space-y-3 sm:space-y-4">
@@ -208,6 +416,68 @@ function SignInPageContent() {
         </CardFooter>
       </Card>
     </div>
+  )
+}
+
+function TicketSignInPanel({
+  context,
+  error,
+  isSignedIn,
+  loading,
+  onRetry,
+  redirectUrl,
+}: {
+  context: { ticket: string; status: string | null }
+  error: string
+  isSignedIn: boolean
+  loading: boolean
+  onRetry: () => void
+  redirectUrl: string
+}) {
+  let content: React.ReactNode
+  if (loading) {
+    content = <output>Verifying your sign-in link…</output>
+  } else if (isSignedIn || context.status === "complete") {
+    content = (
+      <>
+        <p>Review team invitations in the organization switcher using your own account.</p>
+        <Button asChild>
+          <a href={isSignedIn ? redirectUrl : authReturnLink("/sign-in", redirectUrl)}>
+            Continue to team workspace
+          </a>
+        </Button>
+      </>
+    )
+  } else if (context.status === "sign_up") {
+    content = (
+      <>
+        <p>Create your personal account to accept this team invitation.</p>
+        <Button asChild>
+          <Link href={authReturnLink("/sign-up", redirectUrl, context)}>Create account</Link>
+        </Button>
+      </>
+    )
+  } else {
+    content = (
+      <>
+        <p>Your sign-in link could not be completed.</p>
+        {error && (!context.status || context.status === "sign_in") ? (
+          <Button onClick={onRetry} type="button">
+            Try again
+          </Button>
+        ) : null}
+      </>
+    )
+  }
+  return (
+    <Card className="border bg-card shadow-sm">
+      <CardContent className="space-y-4 p-6">
+        <h1 className="font-bold text-2xl">Join your team</h1>
+        {error ? <p role="alert">{error}</p> : null}
+        {content}
+        <a href={authReturnLink("/sign-in", redirectUrl)}>Use another sign-in method</a>
+      </CardContent>
+    </Card>
   )
 }
 

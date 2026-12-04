@@ -9,7 +9,7 @@ import { useState } from "react"
 import { useAccountActivity, useAccountAuth } from "@/hooks/useAccountAuth"
 import { api, type Id } from "@/lib/convex"
 import { formatDateForDisplay } from "@/lib/date-utils"
-import { gridSeatsEnabled } from "@/lib/grid-rollout"
+import { gridSeatsEnabled, paidSeatOffersEnabled } from "@/lib/grid-rollout"
 
 export function SeatsUnavailable() {
   return (
@@ -22,7 +22,21 @@ export function SeatsUnavailable() {
   )
 }
 export function SeatAnnouncements() {
-  return gridSeatsEnabled() ? <SeatList /> : <SeatsUnavailable />
+  return gridSeatsEnabled() ? (
+    <>
+      {paidSeatOffersEnabled() && (
+        <Link
+          className="mb-4 inline-flex min-h-11 items-center text-primary underline"
+          href="/motorsports/offers"
+        >
+          Priced seat offers · review only
+        </Link>
+      )}
+      <SeatList />
+    </>
+  ) : (
+    <SeatsUnavailable />
+  )
 }
 function SeatList() {
   const [search, setSearch] = useState("")
