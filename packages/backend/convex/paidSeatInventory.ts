@@ -304,13 +304,19 @@ export const approve = mutation({
       actor: actor.subject,
       metadata: { expiresAt, offerVersionId: version._id },
     })
-    if (canHold)
+    if (canHold) {
+      await ctx.scheduler.runAt(
+        Math.max(now, expiresAt - 60 * 60 * 1000),
+        internal.paidSeatInventory.remindExpiry,
+        { holdId, expectedExpiresAt: expiresAt }
+      )
       await notify(
         ctx,
         (await ctx.db.get(holdId))!,
         "seat_approved",
         "Your seat is reserved temporarily. Review the deadline; signing and payment are not enabled yet."
       )
+    }
     return await offerInventorySummary(ctx, offer._id)
   },
 })
@@ -397,6 +403,38 @@ export const cancelTeamEvent = internalMutation({
     reason: v.string(),
   },
   handler: cancelEventInventory,
+})
+/** One private in-app reminder per actual held version; never extends or releases a hold. */
+export const remindExpiry = internalMutation({
+  args: { holdId: v.id("paidSeatHolds"), expectedExpiresAt: v.number() },
+  handler: async (ctx, { holdId, expectedExpiresAt }) => {
+    const h = await ctx.db.get(holdId)
+    const now = Date.now()
+    if (
+      !h ||
+      h.status !== "held" ||
+      h.expiresAt !== expectedExpiresAt ||
+      h.expiryReminderSentAt !== undefined ||
+      now >= h.expiresAt ||
+      now < h.expiresAt - 60 * 60 * 1000
+    )
+      return
+    const offer = await ctx.db.get(h.offerId)
+    const version = await ctx.db.get(h.offerVersionId)
+    if (
+      !(offer && version) ||
+      offer.currentVersionId !== h.offerVersionId ||
+      !(await isCurrentOffer(ctx, offer, version))
+    )
+      return
+    await ctx.db.patch(h._id, { expiryReminderSentAt: now })
+    await notify(
+      ctx,
+      h,
+      "seat_approved",
+      "Your temporary seat hold expires within an hour. Review the exact deadline in your workspace. Signing and payment remain unavailable; this reminder does not extend your hold."
+    )
+  },
 })
 export const expireHold = internalMutation({
   args: { holdId: v.id("paidSeatHolds"), expectedExpiresAt: v.number() },

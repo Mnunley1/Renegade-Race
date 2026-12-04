@@ -36,10 +36,28 @@ const TERMS = {
   mandatoryChargesResolved: true,
 }
 
-beforeEach(() => vi.stubEnv("TEAM_ORGANIZATIONS_ENABLED", "true"))
-afterEach(() => vi.unstubAllEnvs())
+const finishTests: Array<() => Promise<void>> = []
+beforeEach(() => {
+  vi.stubEnv("TEAM_ORGANIZATIONS_ENABLED", "true")
+  vi.useFakeTimers()
+})
+afterEach(async () => {
+  try {
+    for (const finish of finishTests) await finish()
+  } finally {
+    finishTests.length = 0
+    vi.unstubAllEnvs()
+    vi.useRealTimers()
+  }
+})
 async function fixture() {
   const t = convexTest(schema, modules)
+  finishTests.push(async () => {
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    const jobs = await t.run(({ db }) => db.system.query("_scheduled_functions").collect())
+    // biome-ignore lint/suspicious/noMisplacedAssertion: Ensure all notification transactions finish within their test fixture.
+    expect(jobs.filter((job) => !["success", "canceled"].includes(job.state.kind))).toEqual([])
+  })
   const ids = await t.run(async ({ db }) => {
     const users: Record<string, Awaited<ReturnType<typeof db.insert<"users">>>> = {}
     for (const externalId of [SELLER, MANAGER, MEMBER, DRIVER, OTHER]) {

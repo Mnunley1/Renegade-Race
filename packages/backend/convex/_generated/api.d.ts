@@ -80,6 +80,7 @@ import type * as seatRefunds from "../seatRefunds.js";
 import type * as seatRefundProvider from "../seatRefundProvider.js";
 import type * as seatAuthorization from "../seatAuthorization.js";
 import type * as seatBookings from "../seatBookings.js";
+import type * as seatWorkspace from "../seatWorkspace.js";
 import type * as seatHelpers from "../seatHelpers.js";
 import type * as seatOfferings from "../seatOfferings.js";
 import type * as seatPayments from "../seatPayments.js";
@@ -189,6 +190,7 @@ declare const fullApi: ApiFromModules<{
   seatRefundProvider: typeof seatRefundProvider;
   seatAuthorization: typeof seatAuthorization;
   seatBookings: typeof seatBookings;
+  seatWorkspace: typeof seatWorkspace;
   seatHelpers: typeof seatHelpers;
   seatOfferings: typeof seatOfferings;
   seatPayments: typeof seatPayments;

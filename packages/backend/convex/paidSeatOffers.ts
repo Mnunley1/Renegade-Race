@@ -38,7 +38,7 @@ export function authorityKey(auth: Awaited<ReturnType<typeof requireCurrentSeatA
 }
 // Storage follows the shared HTML-escaping convention. React consumes plain text;
 // decode exactly once at this boundary, never by injecting HTML into the page.
-function displayText(value: string) {
+export function displayText(value: string) {
   const entities: Record<string, string> = {
     "&amp;": "&",
     "&lt;": "<",
@@ -65,7 +65,7 @@ function displayTerms(value: Doc<"paidSeatListingVersions">["terms"]) {
     exclusions: displayText(value.exclusions),
   }
 }
-function displayContext(value: Doc<"paidSeatListingVersions">["context"]) {
+export function displayContext(value: Doc<"paidSeatListingVersions">["context"]) {
   // Endurance names/car fields have one upstream escape pass. A free-text
   // event venue has that pass plus the snapshot's own escape; catalog tracks
   // start as raw text and have only the snapshot pass.
@@ -543,6 +543,15 @@ export const issue = mutation({
       versionId,
       listingVersionId: version._id,
       source: args.source.kind,
+    })
+    await ctx.scheduler.runAfter(0, internal.notifications.createNotification, {
+      userId: driverId,
+      type: "seat_request_pending",
+      title: "New private seat offer",
+      message:
+        "A team sent you a seat proposal. Review its terms in your workspace. A proposal reserves no inventory; signing and payment are unavailable.",
+      link: `/motorsports/offers/${offerId}`,
+      metadata: { offerId, offerVersionId: versionId },
     })
     return { offerId, versionId, revision }
   },

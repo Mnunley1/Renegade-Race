@@ -110,6 +110,7 @@ function Workspace() {
         <Link href="/motorsports/applications">Applications</Link>
         <Link href="/messages">Inquiries in messages</Link>
         {paidSeatOffersEnabled() && <Link href="/motorsports/offers">Versioned seat offers</Link>}
+        {paidSeatOffersEnabled() && <Link href="/motorsports/bookings">Seat workspace</Link>}
       </nav>
       {error && <p role="alert">{error}</p>}
       {data.teams.length === 0 ? (

@@ -167,9 +167,14 @@ export default function PaymentsPage() {
     <div className="space-y-6">
       <PageHeader
         actions={
-          <Button asChild variant="outline">
-            <Link href="/payments/seat-refunds">Seat refund reviews</Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link href="/payments/seat-refunds">Seat refund reviews</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/payments/seat-captures">Seat capture reviews</Link>
+            </Button>
+          </div>
         }
         description="View and monitor all platform payments"
         title="Payments & Transactions"

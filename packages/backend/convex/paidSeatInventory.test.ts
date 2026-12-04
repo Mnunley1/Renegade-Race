@@ -1079,3 +1079,73 @@ it("releases a stale ready candidate before counting queue places so later drive
   expect(rows.filter((row) => row.status === "ready")).toHaveLength(1)
   expect(rows.filter((row) => row.status === "held")).toHaveLength(0)
 })
+
+describe("private workspace notices", () => {
+  async function flush(f: Fixture) {
+    vi.advanceTimersByTime(0)
+    await f.t.finishInProgressScheduledFunctions()
+    return f.t.run(({ db }) => db.query("notifications").collect())
+  }
+  it("notifies the driver once per issued version without exposing private terms or eligibility", async () => {
+    clock()
+    const f = await issued()
+    expect((await issue(f, f.l)).versionId).toBe(f.offer.versionId)
+    const notices = (await flush(f)).filter((n) => n.title === "New private seat offer")
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toMatchObject({
+      userId: DRIVER,
+      link: `/motorsports/offers/${f.offer.offerId}`,
+      metadata: { offerId: f.offer.offerId, offerVersionId: f.offer.versionId },
+    })
+    expect(notices[0]?.message).toContain("reserves no inventory")
+    expect(JSON.stringify(notices)).not.toContain("Synthetic licence and equipment checked")
+    expect(JSON.stringify(notices)).not.toContain(ACCOUNT)
+  })
+  it("sends one approaching-deadline reminder without extending inventory or enabling payment", async () => {
+    const move = clock(),
+      f = await issued()
+    await approve(f, f.offer)
+    const held = required((await holds(f))[0])
+    const args = { holdId: held._id, expectedExpiresAt: held.expiresAt }
+    await f.t.mutation(internal.paidSeatInventory.remindExpiry, args)
+    expect((await holds(f))[0]?.expiryReminderSentAt).toBeUndefined()
+    move(held.expiresAt - 60 * 60 * 1000)
+    await f.t.mutation(internal.paidSeatInventory.remindExpiry, args)
+    await f.t.mutation(internal.paidSeatInventory.remindExpiry, args)
+    const notices = (await flush(f)).filter((n) => n.message.includes("expires within an hour"))
+    expect(notices).toHaveLength(1)
+    expect(notices[0]?.userId).toBe(DRIVER)
+    expect(notices[0]?.message).toContain("Signing and payment remain unavailable")
+    expect((await holds(f))[0]).toMatchObject({ status: "held", expiresAt: held.expiresAt })
+    expect(
+      (await f.actor(DRIVER).query(api.paidSeatOffers.get, { offerId: f.offer.offerId }))?.canPay
+    ).toBe(false)
+  })
+  it.each([
+    "released",
+    "waitlisted",
+    "expired",
+    "review",
+    "stale",
+    "overdue",
+  ])("does not remind %s inventory", async (state) => {
+    const move = clock(),
+      f = await issued()
+    await approve(f, f.offer)
+    const h = required((await holds(f))[0])
+    move(state === "overdue" ? h.expiresAt : h.expiresAt - 1000)
+    await f.t.run(async ({ db }) => {
+      if (["released", "waitlisted", "expired", "review"].includes(state))
+        await db.patch(h._id, { status: state as "released" | "waitlisted" | "expired" | "review" })
+      if (state === "stale") await db.patch(f.offer.offerId, { status: "withdrawn" })
+    })
+    await f.t.mutation(internal.paidSeatInventory.remindExpiry, {
+      holdId: h._id,
+      expectedExpiresAt: h.expiresAt,
+    })
+    expect((await holds(f))[0]?.expiryReminderSentAt).toBeUndefined()
+    expect(
+      (await flush(f)).filter((n) => n.message.includes("expires within an hour"))
+    ).toHaveLength(0)
+  })
+})
