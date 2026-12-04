@@ -459,6 +459,15 @@ export const observe = internalMutation({
         )
           throw new Error("This payment already belongs to a purchase")
       } catch {
+        // A canonically bound capture still needs a durable original reference
+        // when signatures/capacity became invalid. It is refundable under review,
+        // never a confirmed seat and never inferred from mutable metadata alone.
+        await ctx.db.patch(a._id, {
+          sessionId: o.sessionId,
+          intentId: o.intent!.id,
+          lastObservedAt: Date.now(),
+          updatedAt: Date.now(),
+        })
         await holdPaymentReview(
           ctx,
           { ...a, intentId: o.intent?.id },

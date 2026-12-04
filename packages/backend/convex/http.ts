@@ -44,6 +44,20 @@ async function syncRefundEvent(
 ) {
   if (event.account) return
   const refund = event.data.object
+  const fullIntentId = stripeObjectId(refund.payment_intent)
+  if (
+    fullIntentId &&
+    (
+      await ctx.runAction(internal.paidSeatFullRefundProvider.syncRefundEvent, {
+        eventId: event.id,
+        paymentIntentId: fullIntentId,
+        expectedChargeId: stripeObjectId(refund.charge),
+        requestedRefundId: refund.id,
+        eventLivemode: event.livemode,
+      })
+    ).routed
+  )
+    return
   if (refund.metadata?.type === "invoice_damage_deposit_refund") {
     const chargeId = stripeObjectId(refund.charge)
     if (chargeId && refund.metadata.invoiceId) {
@@ -368,6 +382,18 @@ const stripeEventHandlers: StripeEventHandlers = {
     if (event.account) return
     const charge = event.data.object
     const paymentIntentId = stripeObjectId(charge.payment_intent)
+    if (
+      paymentIntentId &&
+      (
+        await ctx.runAction(internal.paidSeatFullRefundProvider.syncRefundEvent, {
+          eventId: event.id,
+          paymentIntentId,
+          expectedChargeId: charge.id,
+          eventLivemode: event.livemode,
+        })
+      ).routed
+    )
+      return
     const rental = rentalMetadata(charge.metadata)
     if (
       paymentIntentId &&

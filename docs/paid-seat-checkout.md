@@ -24,12 +24,14 @@ wording, identity/evidence/retention and pilot approvals are separate gates.
 the independent agreement gate stays closed even if someone changes that flag.
 The signing/payment notices in the existing workspace remain unavailable.
 
-Full-payment refund execution and audited resolution must be integrated before
-enablement. REN-85's existing refund adapter handles legacy deposit/balance
-bookings, not these new purchases. Never disguise a full payment as a deposit.
-The new review queue is read-only and cannot declare reimbursement or release a
-payout hold. Event cancellation records a held full-payment refund review while
-preserving captured evidence; it does not issue a refund automatically.
+The [full-payment refund extension](full-seat-refunds.md) adds a separate policy
+ledger, operator execution and evidence-bound refund-settlement dispositions.
+REN-85's adapter continues to handle historical deposit/balance bookings; never
+disguise a full payment as a deposit. The capture review queue remains read-only,
+and refund settlement dispositions cannot release payout/capture/inventory holds.
+Event cancellation freezes a full-refund plan while preserving captured evidence;
+execution is an explicit operator action. Genuine signed provider acceptance and
+combined refund acceptance remain required before enablement.
 
 ## Immutable attempts and provider operations
 

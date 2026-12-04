@@ -27,6 +27,7 @@ import {
 import { requireIdentity } from "./seatHelpers"
 import { hasOutstandingSeatRefunds, hasPlannedSeatRefundDue } from "./seatRefundLiability"
 import { reserveAccountOperation } from "./accountOperations"
+import { planFullRefund } from "./paidSeatFullRefunds"
 
 const HOLD_MS = 48 * 60 * 60 * 1000
 const PAYMENT_INTENT_ID = /^pi_[A-Za-z0-9]+$/
@@ -383,9 +384,15 @@ export async function cancelEventInventory(
       await audit(ctx, p._id, "paid_seat_event_cancelled", { actor: actorId, metadata: { reason } })
     }
     for (const h of await poolHolds(ctx, p._id)) {
-      if (h.status === "confirmed") {
+      if (h.status === "confirmed" || (h.status === "review" && !!h.purchaseId)) {
         const purchase = h.purchaseId ? await ctx.db.get(h.purchaseId) : null
         if (!purchase) throw new Error("Confirmed seat purchase evidence is missing")
+        await planFullRefund(ctx, purchase.attemptId, {
+          kind: "event",
+          reason,
+          actorId,
+          purchaseId: purchase._id,
+        })
         const old = await ctx.db
           .query("paidSeatPaymentReviews")
           .withIndex("by_attempt", (q) => q.eq("attemptId", purchase.attemptId))

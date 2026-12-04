@@ -63,6 +63,12 @@ export default function SeatRefundReviewsPage() {
       >
         View held seat capture reviews
       </Link>
+      <Link
+        className="inline-block min-h-11 py-3 text-sm underline underline-offset-4"
+        href="/payments/full-seat-refunds"
+      >
+        Full-payment seat refunds
+      </Link>
       {ready && auth.userId ? (
         <ReviewBoundary key={`${auth.userId}:${auth.sessionId}:${auth.orgId ?? "personal"}`}>
           <OperatorGate viewerId={auth.userId} />

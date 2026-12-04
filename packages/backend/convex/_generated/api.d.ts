@@ -53,6 +53,8 @@ import type * as paidSeatInventory from "../paidSeatInventory.js";
 import type * as paidSeatInventoryRules from "../paidSeatInventoryRules.js";
 import type * as paidSeatOffers from "../paidSeatOffers.js";
 import type * as paidSeatValidators from "../paidSeatValidators.js";
+import type * as paidSeatFullRefunds from "../paidSeatFullRefunds.js";
+import type * as paidSeatFullRefundProvider from "../paidSeatFullRefundProvider.js";
 import type * as paidSeatPayments from "../paidSeatPayments.js";
 import type * as paidSeatCheckout from "../paidSeatCheckout.js";
 import type * as paidSeatPaymentAuthorization from "../paidSeatPaymentAuthorization.js";
@@ -168,6 +170,8 @@ declare const fullApi: ApiFromModules<{
   paidSeatInventoryRules: typeof paidSeatInventoryRules;
   paidSeatOffers: typeof paidSeatOffers;
   paidSeatValidators: typeof paidSeatValidators;
+  paidSeatFullRefunds: typeof paidSeatFullRefunds;
+  paidSeatFullRefundProvider: typeof paidSeatFullRefundProvider;
   paidSeatPayments: typeof paidSeatPayments;
   paidSeatCheckout: typeof paidSeatCheckout;
   paidSeatPaymentAuthorization: typeof paidSeatPaymentAuthorization;

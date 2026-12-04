@@ -4,8 +4,78 @@ import { v } from "convex/values"
 import { paidSeatTerms, paidSeatContext, paidSeatQuote } from "./paidSeatValidators"
 import { refundObservation, settlementEvidence } from "./rentalSettlementValidators"
 import { seatAttemptStatus } from "./paidSeatPaymentValidators"
+import { fullRefundKind, fullRefundStatus, fullCaptureProof } from "./paidSeatFullRefundValidators"
 
 export default defineSchema({
+  paidSeatFullRefundPlans: defineTable({
+    paymentAttemptId: v.id("paidSeatPaymentAttempts"),
+    purchaseId: v.optional(v.id("paidSeatPurchases")),
+    offerId: v.id("paidSeatOffers"),
+    offerVersionId: v.id("paidSeatOfferVersions"),
+    holdId: v.id("paidSeatHolds"),
+    teamId: v.id("teams"),
+    driverId: v.string(),
+    sellerId: v.string(),
+    kind: fullRefundKind,
+    reason: v.string(),
+    actorId: v.string(),
+    percentage: v.number(),
+    entitlementCents: v.number(),
+    capturedAmountCents: v.number(),
+    cancelledAt: v.number(),
+    checkInAt: v.number(),
+    syncVersion: v.number(),
+    observationVersion: v.number(),
+    capture: v.optional(fullCaptureProof),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_payment_attempt", ["paymentAttemptId"])
+    .index("by_offer", ["offerId"])
+    .index("by_seller", ["sellerId"])
+    .index("by_driver", ["driverId"]),
+  paidSeatFullRefundAttempts: defineTable({
+    planId: v.id("paidSeatFullRefundPlans"),
+    paymentAttemptId: v.id("paidSeatPaymentAttempts"),
+    requestedAmountCents: v.number(),
+    settledAmountCents: v.number(),
+    status: fullRefundStatus,
+    source: v.union(v.literal("application"), v.literal("external")),
+    idempotencyKey: v.string(),
+    refundId: v.optional(v.string()),
+    dispatchedAt: v.optional(v.number()),
+    observation: v.optional(refundObservation),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_plan", ["planId"])
+    .index("by_refund", ["refundId"])
+    .index("by_payment_attempt", ["paymentAttemptId"]),
+  paidSeatFullRefundReviews: defineTable({
+    planId: v.id("paidSeatFullRefundPlans"),
+    paymentAttemptId: v.id("paidSeatPaymentAttempts"),
+    offerId: v.id("paidSeatOffers"),
+    teamId: v.id("teams"),
+    driverId: v.string(),
+    sellerId: v.string(),
+    reason: v.string(),
+    status: v.union(v.literal("held"), v.literal("resolved")),
+    revision: v.number(),
+    evidence: v.optional(settlementEvidence),
+    evidenceVersion: v.optional(v.number()),
+    evidenceRef: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_plan", ["planId"])
+    .index("by_status", ["status"])
+    .index("by_status_updated", ["status", "updatedAt"])
+    .index("by_seller", ["sellerId"])
+    .index("by_driver", ["driverId"]),
   paidSeatPaymentAttempts: defineTable({
     offerId: v.id("paidSeatOffers"),
     offerVersionId: v.id("paidSeatOfferVersions"),

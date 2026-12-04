@@ -557,3 +557,7 @@ See [full-payment checkout and recovery](paid-seat-checkout.md) for the additive
 backend-first staging deployment, disabled agreement boundary, refund dependencies
 and required provider acceptance before payment enablement. Passing the local
 engine tests or deploying this slice does not authorize a payable seat checkout.
+
+Full-payment refund changes follow the same backend-first staging workflow. The
+[operator refund contract](full-seat-refunds.md) preserves checkout gating and all
+existing holds; evidence-only dispositions never authorize a payout release.

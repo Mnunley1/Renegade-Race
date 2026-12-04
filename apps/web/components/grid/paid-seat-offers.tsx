@@ -13,6 +13,7 @@ import { api, type Id } from "@/lib/convex"
 import { paidSeatOffersEnabled } from "@/lib/grid-rollout"
 import { centsToDollarInput, dollarsToCents } from "@/lib/rental-money"
 import { PaidSeatCheckout } from "./paid-seat-checkout"
+import { PaidSeatRefundStatus } from "./paid-seat-refund-status"
 
 const OFFSET_RE = /(Z|[+-]\d{2}:\d{2})$/i
 const notice = "Review offers and inventory status below. Signing and payment are not enabled."
@@ -1062,6 +1063,7 @@ function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
         </article>
       ))}
       <PaidSeatCheckout expectedRevision={offer.revision} offerId={offer._id} />
+      <PaidSeatRefundStatus offerId={offer._id} />
       {offer.conversationIds.length > 0 && (
         <nav aria-label="Offer conversations" className="flex flex-wrap gap-3">
           {offer.conversationIds.map((conversationId) => (
