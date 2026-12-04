@@ -48,6 +48,7 @@ export default defineSchema({
     releasedAt: v.optional(v.number()),
     reason: v.optional(v.string()),
     readyNotifiedAt: v.optional(v.number()),
+    expiryReminderSentAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

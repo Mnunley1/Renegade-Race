@@ -129,6 +129,12 @@ function OffersHome() {
           ← The Grid
         </Link>
         <h1 className="font-bold text-3xl">Seat offers</h1>
+        <Link
+          className="inline-flex min-h-11 items-center text-primary underline"
+          href="/motorsports/bookings"
+        >
+          Your seat workspace
+        </Link>
         <p className="max-w-2xl text-muted-foreground">
           One event, one car and clear terms. Review the exact version before the future signing and
           payment steps.
@@ -910,13 +916,21 @@ function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
         <Link className="text-primary" href="/motorsports/offers">
           ← Your seat offers
         </Link>
+        <Link
+          className="inline-flex min-h-11 items-center text-primary underline"
+          href="/motorsports/bookings"
+        >
+          Seat workspace
+        </Link>
         <h1 className="font-bold text-3xl">Private seat offer</h1>
         <p className="capitalize">
           {offer.status} · current revision {offer.revision}
         </p>
         <InventoryStatus
           inventory={offer.inventory}
-          timeZone={offer.history.find((version) => version.current)?.context?.timeZone}
+          timeZone={
+            offer.history.find((version) => version.revision === offer.revision)?.context?.timeZone
+          }
         />
         <p className="text-muted-foreground text-sm">
           Signing and payment remain disabled until the agreement and checkout releases.

@@ -30,6 +30,7 @@ import { usePathname } from "next/navigation"
 import { AuthLink } from "@/components/auth-link"
 import { teamOrganizationsEnabled } from "@/components/grid/team-organization"
 import { api } from "@/lib/convex"
+import { paidSeatOffersEnabled } from "@/lib/grid-rollout"
 
 function HostMenuItem({
   status,
@@ -251,6 +252,17 @@ export function UserMenu() {
               </Link>
             </DropdownMenuItem>
           ))}
+          {paidSeatOffersEnabled() && (
+            <DropdownMenuItem asChild>
+              <Link
+                aria-current={isActive("/motorsports/bookings") ? "page" : undefined}
+                className="flex min-h-11 items-center text-sm"
+                href="/motorsports/bookings"
+              >
+                Seat workspace
+              </Link>
+            </DropdownMenuItem>
+          )}
           {teamOrganizationsEnabled() && (
             <DropdownMenuItem asChild>
               <Link className="flex min-h-11 items-center text-sm" href="/motorsports/organization">

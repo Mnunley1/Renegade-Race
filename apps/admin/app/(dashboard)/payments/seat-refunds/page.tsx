@@ -57,6 +57,12 @@ export default function SeatRefundReviewsPage() {
         These controls record evidence and operator decisions. They do not issue refunds, send
         transfers or release payout holds.
       </p>
+      <Link
+        className="inline-block min-h-11 py-3 text-sm underline underline-offset-4"
+        href="/payments/seat-captures"
+      >
+        View held seat capture reviews
+      </Link>
       {ready && auth.userId ? (
         <ReviewBoundary key={`${auth.userId}:${auth.sessionId}:${auth.orgId ?? "personal"}`}>
           <OperatorGate viewerId={auth.userId} />
