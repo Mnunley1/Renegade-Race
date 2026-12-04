@@ -331,7 +331,9 @@ it("does not run delayed invited verification recovery after leaving", async () 
   const timeout = vi.spyOn(window, "setTimeout")
   const view = render(<SignUpPage />)
   submitInvitedSignup()
-  await screen.findByText(/Account created but failed to send verification/)
+  await screen.findByText(
+    "Account created but failed to send verification email. Please try resending from the verification page."
+  )
   const delayed = timeout.mock.calls.find((call) => call[1] === 2000)?.[0]
   expect(typeof delayed).toBe("function")
   view.unmount()
