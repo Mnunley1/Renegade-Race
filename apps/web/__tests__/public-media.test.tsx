@@ -40,6 +40,7 @@ vi.mock("@workspace/ui/components/dialog", () => ({
     open ? <div role="dialog">{children}</div> : null,
   DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
+  DialogDescription: ({ children }: { children: ReactNode }) => <p>{children}</p>,
 }))
 
 const origin = "https://public.example.test"

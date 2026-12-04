@@ -262,10 +262,12 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
             >
               {validImages.length > 1 && selectedIndex !== null && (
                 <div
+                  aria-atomic="true"
                   className={cn(
                     "rounded-full bg-black/60 px-4 py-2",
                     "font-medium text-sm text-white backdrop-blur-sm"
                   )}
+                  role="status"
                 >
                   {selectedIndex + 1} / {validImages.length}
                 </div>
@@ -345,36 +347,34 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
             {/* Thumbnail strip */}
             {validImages.length > 1 && (
               <div className={cn("absolute right-0 bottom-0 left-0 z-50", "pt-2 pb-4")}>
-                <div
-                  className={cn(
-                    "mx-auto flex max-w-5xl justify-center",
-                    "gap-2 overflow-x-auto px-4"
-                  )}
-                >
-                  {validImages.map((image, index) => (
-                    <button
-                      aria-label={`Go to image ${index + 1}`}
-                      className={cn(
-                        "relative size-16 shrink-0 overflow-hidden",
-                        "rounded-md transition-all md:size-20",
-                        selectedIndex === index
-                          ? "ring-2 ring-white ring-offset-2 ring-offset-black"
-                          : "opacity-50 hover:opacity-80"
-                      )}
-                      key={index}
-                      onClick={() => setSelectedIndex(index)}
-                      type="button"
-                    >
-                      <Image
-                        alt={`Thumbnail ${index + 1}`}
-                        className="size-full object-cover"
-                        fill
-                        quality={60}
-                        sizes="80px"
-                        src={image}
-                      />
-                    </button>
-                  ))}
+                <div className="mx-auto w-full max-w-5xl overflow-x-auto">
+                  <div className="mx-auto flex w-max gap-2 px-4 py-1">
+                    {validImages.map((image, index) => (
+                      <button
+                        aria-current={selectedIndex === index ? "true" : undefined}
+                        aria-label={`Go to image ${index + 1}`}
+                        className={cn(
+                          "relative size-16 shrink-0 overflow-hidden",
+                          "rounded-md transition-all md:size-20",
+                          selectedIndex === index
+                            ? "ring-2 ring-white ring-offset-2 ring-offset-black"
+                            : "opacity-50 hover:opacity-80"
+                        )}
+                        key={index}
+                        onClick={() => setSelectedIndex(index)}
+                        type="button"
+                      >
+                        <Image
+                          alt={`Thumbnail ${index + 1}`}
+                          className="size-full object-cover"
+                          fill
+                          quality={60}
+                          sizes="80px"
+                          src={image}
+                        />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

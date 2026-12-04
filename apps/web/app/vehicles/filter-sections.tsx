@@ -48,6 +48,7 @@ type FilterSectionsProps = {
 const isDefault = (value: string, ...defaults: string[]) => defaults.includes(value)
 
 export function FilterSections({ filters, actions, tracks, vehicles }: FilterSectionsProps) {
+  const priceErrorId = React.useId()
   const prices = vehicles
     .map((v) => v.pricePerDay)
     .filter((price) => Number.isSafeInteger(price) && price >= 0)
@@ -150,6 +151,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
                 <span className="truncate">{filters.locationLabel}</span>
               </span>
               <Button
+                aria-label="Clear location filter"
                 className="size-6 shrink-0"
                 onClick={actions.clearLocationFilter}
                 size="icon"
@@ -164,7 +166,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
             onValueChange={(value) => actions.setMaxDistance(value === "all" ? 0 : Number(value))}
             value={filters.maxDistance === 0 ? "all" : filters.maxDistance.toString()}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Maximum distance">
               <SelectValue placeholder="Any distance" />
             </SelectTrigger>
             <SelectContent>
@@ -204,6 +206,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
         />
         <div className="flex items-center gap-2">
           <Input
+            aria-describedby={priceError ? priceErrorId : undefined}
             aria-invalid={Boolean(priceError)}
             aria-label="Minimum price (USD)"
             min="0"
@@ -219,6 +222,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
           />
           <span className="text-muted-foreground">–</span>
           <Input
+            aria-describedby={priceError ? priceErrorId : undefined}
             aria-invalid={Boolean(priceError)}
             aria-label="Maximum price (USD)"
             min="0"
@@ -234,7 +238,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
           />
         </div>
         {priceError && (
-          <p className="text-destructive text-sm" role="alert">
+          <p className="text-destructive text-sm" id={priceErrorId} role="alert">
             {priceError}
           </p>
         )}
@@ -249,7 +253,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
           <AccordionContent>
             <div className="pt-2">
               <Select onValueChange={actions.setSelectedTrack} value={filters.selectedTrack}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Track">
                   <SelectValue placeholder="All tracks" />
                 </SelectTrigger>
                 <SelectContent>
@@ -318,6 +322,10 @@ function PerformanceSection({
         <div className="flex flex-wrap gap-2">
           {DRIVE_TYPES.map((type) => (
             <Button
+              aria-pressed={
+                (type === "All" && isDefault(filters.selectedDriveType, "all")) ||
+                filters.selectedDriveType === type
+              }
               key={type}
               onClick={() => actions.setSelectedDriveType(type === "All" ? "all" : type)}
               size="sm"
@@ -361,6 +369,10 @@ function PerformanceSection({
         <div className="flex flex-wrap gap-2">
           {TRANSMISSIONS.map((trans) => (
             <Button
+              aria-pressed={
+                (trans === "All" && isDefault(filters.selectedTransmission, "all")) ||
+                filters.selectedTransmission === trans
+              }
               key={trans}
               onClick={() => actions.setSelectedTransmission(trans === "All" ? "all" : trans)}
               size="sm"
@@ -415,6 +427,8 @@ function DetailsSection({ filters, actions }: { filters: FilterState; actions: F
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((rating) => (
             <button
+              aria-label={`At least ${rating} ${rating === 1 ? "star" : "stars"}`}
+              aria-pressed={filters.minRating === rating.toString()}
               className="transition-transform hover:scale-110"
               key={rating}
               onClick={() =>
@@ -447,6 +461,7 @@ function TrackRequirementsSection({
   filters: FilterState
   actions: FilterActions
 }) {
+  const scope = React.useId()
   return (
     <div className="space-y-4 pt-2">
       <div className="space-y-2">
@@ -459,7 +474,7 @@ function TrackRequirementsSection({
               <div className="flex items-center gap-2" key={item.value}>
                 <Checkbox
                   checked={checked}
-                  id={item.value}
+                  id={`${scope}-${item.value}`}
                   onCheckedChange={(next) =>
                     actions.setSelectedSafetyEquipment(
                       next
@@ -468,7 +483,7 @@ function TrackRequirementsSection({
                     )
                   }
                 />
-                <Label className="flex items-center gap-2" htmlFor={item.value}>
+                <Label className="flex items-center gap-2" htmlFor={`${scope}-${item.value}`}>
                   <Icon className="size-4" />
                   {item.label}
                 </Label>
@@ -482,6 +497,7 @@ function TrackRequirementsSection({
         <div className="flex flex-wrap gap-2">
           {EXPERIENCE_LEVELS.map((level) => (
             <Button
+              aria-pressed={filters.selectedExperienceLevel === level}
               key={level}
               onClick={() => actions.setSelectedExperienceLevel(level)}
               size="sm"
@@ -497,6 +513,7 @@ function TrackRequirementsSection({
         <div className="flex flex-wrap gap-2">
           {TIRE_TYPES.map((type) => (
             <Button
+              aria-pressed={filters.selectedTireType === type}
               key={type}
               onClick={() => actions.setSelectedTireType(type)}
               size="sm"
@@ -510,10 +527,10 @@ function TrackRequirementsSection({
       <div className="flex items-center gap-2">
         <Checkbox
           checked={filters.deliveryOnly}
-          id="delivery"
+          id={`${scope}-delivery`}
           onCheckedChange={(checked) => actions.setDeliveryOnly(checked === true)}
         />
-        <Label htmlFor="delivery">Delivery available only</Label>
+        <Label htmlFor={`${scope}-delivery`}>Delivery available only</Label>
       </div>
     </div>
   )

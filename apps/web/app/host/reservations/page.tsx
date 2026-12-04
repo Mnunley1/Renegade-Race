@@ -77,7 +77,7 @@ const formatDate = formatDateForDisplay
 // Shared thumbnail + name + meta header used by every reservation row.
 function VehicleThumb({ imageKey, alt }: { imageKey?: string | null; alt: string }) {
   return (
-    <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-32 sm:w-48">
+    <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:aspect-auto sm:h-32 sm:w-48">
       <Image
         alt={alt}
         className="object-cover"
@@ -137,7 +137,7 @@ function ReservationRow({
   return (
     <Card>
       <CardContent className="p-4">
-        <div className="flex gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row">
           <VehicleThumb alt={name} imageKey={imageKey} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -200,38 +200,34 @@ function ReservationRow({
             </>
           )}
           {status === "confirmed" && isReturnPending && (
-            <Link href={`/host/returns/${reservation._id}`}>
-              <Button size="sm">Review return</Button>
-            </Link>
+            <Button asChild size="sm">
+              <Link href={`/host/returns/${reservation._id}`}>Review return</Link>
+            </Button>
           )}
           {status === "completed" && (
             <>
-              <Link href={`/host/returns/${reservation._id}`}>
-                <Button size="sm" variant="outline">
-                  Review return
-                </Button>
-              </Link>
-              <Link href={`/host/damage-claim/${reservation._id}`}>
-                <Button size="sm" variant="outline">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/host/returns/${reservation._id}`}>Review return</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/host/damage-claim/${reservation._id}`}>
                   <AlertTriangle className="mr-2 size-4" />
                   Report damage
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </>
           )}
           {(status === "pending" || status === "approved" || status === "confirmed") && (
-            <Link href={`/messages?conversation=${reservation._id}`}>
-              <Button size="sm" variant="ghost">
+            <Button asChild size="sm" variant="ghost">
+              <Link href={`/messages?conversation=${reservation._id}`}>
                 <MessageSquare className="mr-2 size-4" />
                 Message
-              </Button>
-            </Link>
-          )}
-          <Link href={`/host/vehicles/${reservation.vehicleId}`}>
-            <Button size="sm" variant="ghost">
-              View vehicle
+              </Link>
             </Button>
-          </Link>
+          )}
+          <Button asChild size="sm" variant="ghost">
+            <Link href={`/host/vehicles/${reservation.vehicleId}`}>View vehicle</Link>
+          </Button>
         </div>
       </CardContent>
     </Card>
@@ -518,7 +514,7 @@ export default function HostReservationsPage() {
                   return (
                     <Card key={completion._id}>
                       <CardContent className="p-4">
-                        <div className="flex gap-4">
+                        <div className="flex flex-col gap-4 sm:flex-row">
                           <VehicleThumb alt={name} imageKey={imageKey} />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -536,9 +532,9 @@ export default function HostReservationsPage() {
                           </div>
                         </div>
                         <div className="mt-3 flex justify-end">
-                          <Link href={`/host/returns/${reservation._id}`}>
-                            <Button size="sm">Review return</Button>
-                          </Link>
+                          <Button asChild size="sm">
+                            <Link href={`/host/returns/${reservation._id}`}>Review return</Link>
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>

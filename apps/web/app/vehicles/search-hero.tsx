@@ -1,6 +1,5 @@
 "use client"
 
-import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Calendar as CalendarComponent } from "@workspace/ui/components/calendar"
 import { Input } from "@workspace/ui/components/input"
@@ -114,7 +113,7 @@ export function SearchHero({
   const datesLabel = getDatesLabel()
 
   return (
-    <div className="sticky top-20 z-40 border-border border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <div className="border-border border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:sticky lg:top-20 lg:z-40">
       <div className="container mx-auto px-4 py-3 sm:px-6 sm:py-4">
         {/* Search bar */}
         <div className="flex flex-col gap-2 rounded-2xl border bg-card p-2 shadow-sm lg:flex-row lg:items-center lg:rounded-full lg:p-1.5">
@@ -122,6 +121,7 @@ export function SearchHero({
           <div className="flex flex-1 items-center gap-2 px-3 py-1.5">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <Input
+              aria-label="Search vehicles"
               className="h-8 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
               onChange={(e) => actions.setSearchQuery(e.target.value)}
               placeholder="Search make, model, or track…"
@@ -130,7 +130,7 @@ export function SearchHero({
             {filters.searchQuery && (
               <button
                 aria-label="Clear search"
-                className="text-muted-foreground hover:text-foreground"
+                className="flex min-h-8 min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
                 onClick={() => actions.setSearchQuery("")}
                 type="button"
               >
@@ -151,7 +151,7 @@ export function SearchHero({
                 </span>
                 <button
                   aria-label="Clear location"
-                  className="text-muted-foreground hover:text-foreground"
+                  className="flex min-h-8 min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
                   onClick={() => actions.clearLocationFilter()}
                   type="button"
                 >
@@ -161,6 +161,7 @@ export function SearchHero({
             ) : (
               <>
                 <Input
+                  aria-label="Location ZIP code"
                   className="h-8 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
                   inputMode="numeric"
                   onChange={(e) => setZipInput(e.target.value)}
@@ -172,7 +173,7 @@ export function SearchHero({
                 />
                 <button
                   aria-label="Use current location"
-                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                  className="flex min-h-8 min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
                   onClick={getCurrentLocation}
                   type="button"
                 >
@@ -259,7 +260,8 @@ export function SearchHero({
           {QUICK_CHIPS.map((chip) => {
             const active = chip.isActive(filters)
             return (
-              <Badge
+              <button
+                aria-pressed={active}
                 className={cn(
                   "shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1 font-medium text-xs transition-colors",
                   active
@@ -268,9 +270,10 @@ export function SearchHero({
                 )}
                 key={chip.label}
                 onClick={() => chip.apply(actions, active)}
+                type="button"
               >
                 {chip.label}
-              </Badge>
+              </button>
             )
           })}
         </div>

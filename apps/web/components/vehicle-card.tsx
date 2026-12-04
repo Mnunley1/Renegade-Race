@@ -4,7 +4,12 @@ import { useUser } from "@clerk/nextjs"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
-import { Dialog, DialogContent } from "@workspace/ui/components/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 import { cn } from "@workspace/ui/lib/utils"
 import { useMutation, useQuery } from "convex/react"
 import type { LucideIcon } from "lucide-react"
@@ -12,7 +17,7 @@ import { Car, Cog, Gauge, Heart, LogIn, MapPin, Star, UserPlus } from "lucide-re
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import type { ComponentProps } from "react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import Image from "@/components/public-image"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
@@ -72,6 +77,7 @@ export function VehicleCard({
   const router = useRouter()
   const searchParams = useSearchParams()
   const [showLoginDialog, setShowLoginDialog] = useState(false)
+  const loginOpener = useRef<HTMLButtonElement | null>(null)
 
   const startDate = searchParams.get("startDate")
   const endDate = searchParams.get("endDate")
@@ -88,7 +94,8 @@ export function VehicleCard({
 
   const toggleFavorite = useMutation(api.favorites.toggleFavorite)
 
-  const handleFavoriteClick = async (e: React.MouseEvent) => {
+  const handleFavoriteClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    loginOpener.current = e.currentTarget
     e.preventDefault()
     e.stopPropagation()
 
@@ -181,7 +188,9 @@ export function VehicleCard({
 
       {/* Favorite Button */}
       <Button
-        className="absolute top-3 right-3 z-20 size-9 rounded-full border border-white/20 bg-black/30 backdrop-blur-md transition-colors hover:bg-black/50"
+        aria-label={`${isFavorite === true ? "Remove" : "Add"} ${formatVehicleTitle({ year, make, model })} ${isFavorite === true ? "from" : "to"} favorites`}
+        aria-pressed={isFavorite === true}
+        className="absolute top-3 right-3 z-40 size-9 rounded-full border border-white/20 bg-black/30 backdrop-blur-md transition-colors hover:bg-black/50"
         onClick={handleFavoriteClick}
         size="icon"
         variant="ghost"
@@ -221,22 +230,31 @@ export function VehicleCard({
     </div>
   ))
 
+  const detailsLink = (
+    <Link
+      aria-label={`View ${formatVehicleTitle({ year, make, model })}`}
+      className="absolute inset-0 z-30 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      href={vehicleUrl}
+    />
+  )
+
   const cardBody =
     layout === "list" ? (
       <Card
         className={cn(
-          "group relative flex cursor-pointer flex-row overflow-hidden border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_16px_32px_-12px_rgba(0,0,0,0.3)]",
+          "group relative flex cursor-pointer flex-col overflow-hidden border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_16px_32px_-12px_rgba(0,0,0,0.3)] sm:flex-row",
           className
         )}
         {...props}
       >
-        <div className="relative w-32 shrink-0 overflow-hidden bg-muted sm:w-56 lg:w-64">
+        {detailsLink}
+        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted sm:aspect-auto sm:w-56 lg:w-64">
           {mediaInner}
         </div>
-        <CardContent className="flex flex-1 flex-col justify-between gap-3 p-4 sm:p-5">
+        <CardContent className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:p-5">
           <div>
             <div className="flex items-start justify-between gap-3">
-              <h3 className="line-clamp-1 font-semibold text-base tracking-tight transition-colors group-hover:text-primary sm:text-lg">
+              <h3 className="line-clamp-2 min-w-0 break-words font-semibold text-base tracking-tight transition-colors group-hover:text-primary sm:line-clamp-1 sm:text-lg">
                 {formatVehicleTitle({ year, make, model })}
               </h3>
               {ratingEl}
@@ -248,7 +266,7 @@ export function VehicleCard({
               </div>
             )}
           </div>
-          <div className="flex items-end justify-between gap-4 border-t pt-3">
+          <div className="flex flex-col items-stretch gap-4 border-t pt-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div className="flex flex-wrap items-center gap-3">{specItems}</div>
             <div className="shrink-0 text-right">
               <div className="flex items-baseline justify-end gap-1">
@@ -273,6 +291,7 @@ export function VehicleCard({
         )}
         {...props}
       >
+        {detailsLink}
         {/* Racing-stripe accent — sweeps in on hover */}
         <div className="absolute top-0 right-0 left-0 z-20 h-1 origin-left scale-x-0 bg-gradient-to-r from-primary to-primary/40 transition-transform duration-300 group-hover:scale-x-100" />
 
@@ -318,13 +337,17 @@ export function VehicleCard({
 
   return (
     <>
-      <Link className={cn("block", layout === "grid" && "h-full")} href={vehicleUrl}>
-        {cardBody}
-      </Link>
+      {cardBody}
 
       {/* Login Dialog - Outside Link to fix nesting bug */}
       <Dialog onOpenChange={setShowLoginDialog} open={showLoginDialog}>
-        <DialogContent className="border border-border bg-background p-0 sm:max-w-md">
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto border border-border bg-background p-0 sm:max-w-md"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            loginOpener.current?.focus()
+          }}
+        >
           <Card className="border-0 shadow-none">
             <CardContent className="p-8">
               <div className="mb-6 text-center">
@@ -332,10 +355,12 @@ export function VehicleCard({
                   <Car className="size-8 text-[#EF1C25]" />
                   <span className="font-bold text-2xl text-foreground">Renegade Rentals</span>
                 </div>
-                <h2 className="mb-2 font-bold text-2xl text-foreground">Sign In Required</h2>
-                <p className="text-muted-foreground">
+                <DialogTitle className="mb-2 font-bold text-2xl text-foreground">
+                  Sign In Required
+                </DialogTitle>
+                <DialogDescription className="text-muted-foreground">
                   Please sign in to save your favorite vehicles and access them anytime.
-                </p>
+                </DialogDescription>
               </div>
 
               <div className="space-y-3">

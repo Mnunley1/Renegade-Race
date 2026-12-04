@@ -56,6 +56,7 @@ export function MessageInput({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
       if (e.key === "Enter" && !e.shiftKey && canSend) {
         e.preventDefault()
         onSend()
@@ -80,7 +81,7 @@ export function MessageInput({
       {replyingTo && (
         <div className="mb-3 rounded-lg border-[#EF1C25] border-l-4 bg-muted p-3">
           <div className="flex items-center justify-between">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <p className="mb-1 text-muted-foreground text-xs">Replying to:</p>
               <p className="truncate text-foreground text-sm">{replyingTo.content}</p>
             </div>
@@ -114,8 +115,9 @@ export function MessageInput({
       )}
 
       <div className="flex items-end gap-2">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <textarea
+            aria-label={replyingTo ? "Reply" : "Message"}
             className="flex max-h-40 min-h-[44px] w-full resize-none rounded-md border border-input bg-background px-3 py-2.5 pr-16 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             maxLength={maxLength + 100}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value)}

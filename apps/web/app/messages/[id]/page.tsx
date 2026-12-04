@@ -621,7 +621,7 @@ function ChatPageContent({ user }: { user: { id: string } }) {
           </span>
         </nav>
 
-        <Card className="flex h-[calc(100dvh-14rem)] max-h-[800px] flex-col">
+        <Card className="flex h-[calc(100dvh-14rem)] max-h-[800px] min-h-96 flex-col">
           {/* Header */}
           <CardHeader className="border-b py-3">
             <ChatHeader
@@ -641,7 +641,7 @@ function ChatPageContent({ user }: { user: { id: string } }) {
 
           {/* Messages */}
           <CardContent
-            className="relative flex-1 overflow-y-auto p-4"
+            className="relative min-h-0 min-w-0 flex-1 overflow-y-auto p-4"
             onScroll={handleScroll}
             ref={messagesContainerRef}
           >
@@ -670,7 +670,7 @@ function ChatPageContent({ user }: { user: { id: string } }) {
               <div className="space-y-4">
                 {optimisticMessages.map((msg) => (
                   <div className="group flex items-start justify-end gap-2" key={msg._id}>
-                    <div className="relative max-w-xs lg:max-w-md">
+                    <div className="relative min-w-0 max-w-full sm:max-w-xs lg:max-w-md">
                       <div
                         className={cn(
                           "rounded-lg bg-[#EF1C25] p-3 text-white",
@@ -678,7 +678,9 @@ function ChatPageContent({ user }: { user: { id: string } }) {
                           msg.status === "failed" && "opacity-80 ring-2 ring-destructive"
                         )}
                       >
-                        <p className="text-sm">{msg.content}</p>
+                        <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+                          {msg.content}
+                        </p>
                       </div>
                       <div className="mt-1 flex items-center gap-1.5 px-1">
                         {msg.status === "sending" && (

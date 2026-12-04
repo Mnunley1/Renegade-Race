@@ -97,8 +97,8 @@ export function ChatHeader({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex min-w-0 items-center space-x-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center space-x-3">
           {/* Lead with the vehicle photo when present; person avatar as a badge */}
           {vehicleImageKey ? (
             <div className="relative flex-shrink-0">
