@@ -160,7 +160,18 @@ export async function additionalDeletionBlockers(ctx: QueryCtx, subject: string)
       .withIndex("by_seller", (q) => q.eq("sellerId", subject))
       .collect()),
   ]
+  const fullRefundPlans = [
+    ...(await ctx.db
+      .query("paidSeatFullRefundPlans")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatFullRefundPlans")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
   if (
+    fullRefundPlans.length ||
     fullAttempts.some((a) => a.status !== "expired") ||
     fullPurchases.length ||
     fullReviews.length

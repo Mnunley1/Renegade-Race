@@ -3,7 +3,8 @@
 REN-85 implements durable seat refund reconciliation for existing deposit/balance
 payments. It does not launch paid-seat v1, change production, release legacy payout
 holds, or implement automatic compensating transfers. Full-payment offers and
-contracts remain separate release work.
+contracts remain separate release work. See [full-payment seat refunds](full-seat-refunds.md)
+for REN-84's separate ledger, operator actions and preserved hold boundaries.
 
 ## Customer reimbursement and host settlement
 

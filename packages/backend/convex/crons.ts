@@ -47,4 +47,10 @@ crons.interval(
   internal.paidSeatCheckout.sweep
 )
 
+crons.interval(
+  "recover full-payment seat refunds",
+  { minutes: 5 },
+  internal.paidSeatFullRefundProvider.sweep
+)
+
 export default crons

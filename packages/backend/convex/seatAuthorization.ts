@@ -395,7 +395,16 @@ export const retireSeller = internalMutation({
       .query("paidSeatPaymentReviews")
       .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
       .first()
-    if (fullPurchases || fullReview || fullAttempts.some((a) => a.status !== "expired"))
+    const fullRefundPlan = await ctx.db
+      .query("paidSeatFullRefundPlans")
+      .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
+      .first()
+    if (
+      fullRefundPlan ||
+      fullPurchases ||
+      fullReview ||
+      fullAttempts.some((a) => a.status !== "expired")
+    )
       throw new Error("Resolve full-payment seat obligations before seller retirement")
     const reviews = await ctx.db
       .query("seatSettlementReviews")

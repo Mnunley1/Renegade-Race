@@ -11,6 +11,7 @@ vi.mock("@/components/grid/paid-seat-checkout", () => ({
     </section>
   ),
 }))
+vi.mock("@/components/grid/paid-seat-refund-status", () => ({ PaidSeatRefundStatus: () => null }))
 const FINANCIAL_ACTION = /pay|sign|accept|book/i
 const NO_RESERVED_SEAT = /No seat is reserved/
 const state = vi.hoisted(() => ({
