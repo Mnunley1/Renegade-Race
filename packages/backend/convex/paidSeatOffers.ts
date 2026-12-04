@@ -458,7 +458,12 @@ export const issue = mutation({
         .withIndex("by_offer", (q) => q.eq("offerId", existing._id))
         .collect()
       if (
-        held.some((h) => h.status === "review" || (h.status === "held" && h.expiresAt > Date.now()))
+        held.some(
+          (h) =>
+            h.status === "confirmed" ||
+            h.status === "review" ||
+            (h.status === "held" && h.expiresAt > Date.now())
+        )
       )
         throw new Error("Release the frozen inventory hold before changing this offer")
     }
@@ -695,6 +700,7 @@ export const get = query({
     const inventory = await offerInventorySummary(ctx, offer._id)
     const currentVersion = offer.currentVersionId ? await ctx.db.get(offer.currentVersionId) : null
     const canApproveInventory =
+      !["confirmed", "review"].includes(inventory.status) &&
       !!currentVersion &&
       (await isSeatCapability(ctx, offer.teamId, actor.subject, "manage")) &&
       (await isCurrentOffer(ctx, offer, currentVersion))
@@ -710,6 +716,7 @@ export const get = query({
       holdsInventory: inventory.holdsInventory,
       canApproveInventory,
       canWithdraw:
+        !["confirmed", "review"].includes(inventory.status) &&
         offer.status === "proposed" &&
         (offer.driverId === actor.subject ||
           (await isSeatCapability(ctx, offer.teamId, actor.subject, "manage"))),
@@ -914,18 +921,21 @@ export const workspace = query({
             .take(100)
         ).map(async (o) => {
           const version = o.currentVersionId ? await ctx.db.get(o.currentVersionId) : null
+          const inventory = await offerInventorySummary(ctx, o._id)
           return {
             _id: o._id,
             listingId: o.listingId,
             driverId: o.driverId,
             revision: o.revision,
             status: o.status,
-            inventory: await offerInventorySummary(ctx, o._id),
+            inventory,
             canApproveInventory:
+              !["confirmed", "review"].includes(inventory.status) &&
               !!version &&
               (await isSeatCapability(ctx, o.teamId, actor.subject, "manage")) &&
               (await isCurrentOffer(ctx, o, version)),
             canWithdraw:
+              !["confirmed", "review"].includes(inventory.status) &&
               o.status === "proposed" &&
               (await isSeatCapability(ctx, o.teamId, actor.subject, "manage")),
           }

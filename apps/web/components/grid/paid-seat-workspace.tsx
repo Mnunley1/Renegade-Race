@@ -64,7 +64,7 @@ function inventoryState(offer: Offer, now: number) {
     : inventory.status
 }
 function offerIsActive(offer: Offer, now: number) {
-  if (offer.inventory.status === "review") return true
+  if (["review", "confirmed"].includes(offer.inventory.status)) return true
   return (
     offer.status === "proposed" &&
     offer.current &&
@@ -317,6 +317,8 @@ function DriverAccount({ name }: { name?: string }) {
 function OfferCard({ offer, now }: { offer: Offer; now: number }) {
   const status = inventoryState(offer, now)
   const messages: Record<string, string> = {
+    confirmed:
+      "Full payment and seat purchase confirmed. Contact support for cancellation or refund review.",
     none: "No seat reserved. Ask the team to review your proposal.",
     held: "Temporarily held. Signing and payment remain unavailable.",
     waitlisted: "Waitlisted; no seat is reserved. Team approval is required when capacity opens.",
@@ -335,7 +337,8 @@ function OfferCard({ offer, now }: { offer: Offer; now: number }) {
           <h4 className="break-words font-semibold text-xl">{offer.eventName}</h4>
         </div>
         <span className="rounded-full border px-3 py-1 text-xs">
-          {offer.current || status === "review" ? words(status) : "History"} · v{offer.revision}
+          {offer.current || ["review", "confirmed"].includes(status) ? words(status) : "History"} ·
+          v{offer.revision}
         </span>
       </div>
       <DriverAccount name={offer.driverAccountName} />
@@ -359,11 +362,11 @@ function OfferCard({ offer, now }: { offer: Offer; now: number }) {
       </p>
       <div className="space-y-1 text-sm">
         <p>
-          {offer.current || status === "review"
+          {offer.current || ["review", "confirmed"].includes(status)
             ? messages[status]
             : "Historical or changed proposal. Review its exact version before requesting any new action."}
         </p>
-        {offer.inventory.expiresAt !== undefined && (
+        {offer.inventory.expiresAt !== undefined && status !== "confirmed" && (
           <p className="text-muted-foreground">
             Inventory deadline:{" "}
             <time dateTime={isoTime(offer.inventory.expiresAt)}>

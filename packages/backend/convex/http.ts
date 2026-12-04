@@ -10,6 +10,7 @@ import { logError } from "./logger"
 import { rateLimiter } from "./rateLimiter"
 import { readReturnPhoto, returnPhotoOptions, uploadReturnPhoto } from "./returnEvidence"
 import { isSeatPaymentMetadata } from "./seatPayments"
+import { isFullSeatMetadata } from "./paidSeatPaymentRules"
 import { registerStripeRevocationWebhook } from "./stripeRevocationRouting"
 import { registerScopedStripeWebhook } from "./stripeWebhookRouting"
 
@@ -97,10 +98,38 @@ http.route({ path: "/return-photo", method: "GET", handler: readReturnPhoto })
 http.route({ path: "/return-photo", method: "POST", handler: uploadReturnPhoto })
 http.route({ path: "/return-photo", method: "OPTIONS", handler: returnPhotoOptions })
 
+// Distinct full-payment metadata never enters legacy deposit/balance handlers.
+async function routeFullSeat(
+  ctx: Pick<ActionCtx, "runQuery" | "runAction">,
+  event: {
+    id: string
+    account?: string
+    type: string
+    data: { object: { id: string; metadata?: Record<string, string> | null } }
+  }
+) {
+  if (!isFullSeatMetadata(event.data.object.metadata)) return false
+  if (event.account) return true
+  if (
+    !(await ctx.runQuery(internal.webhookIdempotency.checkWebhookEvent, {
+      eventId: event.id,
+      source: "stripe",
+    }))
+  )
+    await ctx.runAction(internal.paidSeatCheckout.ingest, {
+      eventId: event.id,
+      objectId: event.data.object.id,
+      kind: event.type.startsWith("checkout.session.") ? "session" : "intent",
+    })
+  return true
+}
+
 // Ingress validates signature, scope, mode and version before these handlers.
 const stripeEventHandlers: StripeEventHandlers = {
   // Custom handler for payment_intent.succeeded
   "payment_intent.succeeded": async (ctx, event: Stripe.PaymentIntentSucceededEvent) => {
+    if (await routeFullSeat(ctx, event)) return
+
     // Check idempotency
     const alreadyProcessed = await ctx.runQuery(internal.webhookIdempotency.checkWebhookEvent, {
       eventId: event.id,
@@ -186,6 +215,8 @@ const stripeEventHandlers: StripeEventHandlers = {
 
   // Custom handler for payment_intent.payment_failed
   "payment_intent.payment_failed": async (ctx, event: Stripe.PaymentIntentPaymentFailedEvent) => {
+    if (await routeFullSeat(ctx, event)) return
+
     // Check idempotency
     const alreadyProcessed = await ctx.runQuery(internal.webhookIdempotency.checkWebhookEvent, {
       eventId: event.id,
@@ -257,6 +288,8 @@ const stripeEventHandlers: StripeEventHandlers = {
 
   // ACH Direct Debit can enter processing before final success or late failure.
   "payment_intent.processing": async (ctx, event: Stripe.PaymentIntentProcessingEvent) => {
+    if (await routeFullSeat(ctx, event)) return
+
     if (event.account) return
     const alreadyProcessed = await ctx.runQuery(internal.webhookIdempotency.checkWebhookEvent, {
       eventId: event.id,
@@ -400,6 +433,8 @@ const stripeEventHandlers: StripeEventHandlers = {
 
   // Handle payment_intent.canceled
   "payment_intent.canceled": async (ctx, event: Stripe.PaymentIntentCanceledEvent) => {
+    if (await routeFullSeat(ctx, event)) return
+
     // Check idempotency
     const alreadyProcessed = await ctx.runQuery(internal.webhookIdempotency.checkWebhookEvent, {
       eventId: event.id,
@@ -447,6 +482,8 @@ const stripeEventHandlers: StripeEventHandlers = {
   },
 
   "checkout.session.expired": async (ctx, event: Stripe.CheckoutSessionExpiredEvent) => {
+    if (await routeFullSeat(ctx, event)) return
+
     const session = event.data.object
     const rental = rentalMetadata(session.metadata, event.account)
     if (!rental) return
@@ -467,6 +504,8 @@ const stripeEventHandlers: StripeEventHandlers = {
 
   // Handle checkout.session.completed
   "checkout.session.completed": async (ctx, event: Stripe.CheckoutSessionCompletedEvent) => {
+    if (await routeFullSeat(ctx, event)) return
+
     // Check idempotency
     const alreadyProcessed = await ctx.runQuery(internal.webhookIdempotency.checkWebhookEvent, {
       eventId: event.id,

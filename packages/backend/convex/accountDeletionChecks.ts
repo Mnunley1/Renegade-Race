@@ -130,6 +130,44 @@ export async function additionalDeletionBlockers(ctx: QueryCtx, subject: string)
     .query("paidSeatHolds")
     .withIndex("by_driver", (q) => q.eq("driverId", subject))
     .collect()
+  const fullAttempts = [
+    ...(await ctx.db
+      .query("paidSeatPaymentAttempts")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatPaymentAttempts")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  const fullPurchases = [
+    ...(await ctx.db
+      .query("paidSeatPurchases")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatPurchases")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  const fullReviews = [
+    ...(await ctx.db
+      .query("paidSeatPaymentReviews")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatPaymentReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  if (
+    fullAttempts.some((a) => a.status !== "expired") ||
+    fullPurchases.length ||
+    fullReviews.length
+  )
+    reasons.push(
+      "Full-payment seat obligations require support resolution before account deletion."
+    )
   const captureReviews = [
     ...(await ctx.db
       .query("paidSeatCaptureReviews")

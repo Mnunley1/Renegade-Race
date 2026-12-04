@@ -3,8 +3,91 @@ import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
 import { paidSeatTerms, paidSeatContext, paidSeatQuote } from "./paidSeatValidators"
 import { refundObservation, settlementEvidence } from "./rentalSettlementValidators"
+import { seatAttemptStatus } from "./paidSeatPaymentValidators"
 
 export default defineSchema({
+  paidSeatPaymentAttempts: defineTable({
+    offerId: v.id("paidSeatOffers"),
+    offerVersionId: v.id("paidSeatOfferVersions"),
+    holdId: v.id("paidSeatHolds"),
+    teamId: v.id("teams"),
+    driverId: v.string(),
+    sellerId: v.string(),
+    destination: v.string(),
+    agreementRef: v.string(),
+    agreementEvidenceVersion: v.string(),
+    quote: paidSeatQuote,
+    title: v.string(),
+    livemode: v.boolean(),
+    status: seatAttemptStatus,
+    reason: v.optional(v.string()),
+    customerId: v.optional(v.string()),
+    returnOrigin: v.optional(v.string()),
+    sessionId: v.optional(v.string()),
+    intentId: v.optional(v.string()),
+    expiresAt: v.number(),
+    holdExpiresAt: v.number(),
+    creationRetryUntil: v.number(),
+    observationVersion: v.number(),
+    lastObservedAt: v.optional(v.number()),
+    dispatchedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_offer", ["offerId"])
+    .index("by_hold", ["holdId"])
+    .index("by_status_updated", ["status", "updatedAt"])
+    .index("by_session", ["sessionId"])
+    .index("by_intent", ["intentId"])
+    .index("by_driver", ["driverId"])
+    .index("by_seller", ["sellerId"]),
+  paidSeatPurchases: defineTable({
+    attemptId: v.id("paidSeatPaymentAttempts"),
+    offerId: v.id("paidSeatOffers"),
+    offerVersionId: v.id("paidSeatOfferVersions"),
+    holdId: v.id("paidSeatHolds"),
+    teamId: v.id("teams"),
+    driverId: v.string(),
+    sellerId: v.string(),
+    agreementRef: v.string(),
+    agreementEvidenceVersion: v.string(),
+    destination: v.string(),
+    quote: paidSeatQuote,
+    livemode: v.boolean(),
+    sessionId: v.string(),
+    intentId: v.string(),
+    chargeId: v.string(),
+    chargeCreatedAt: v.number(),
+    captureObservedAt: v.number(),
+    status: v.union(v.literal("confirmed"), v.literal("review")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_offer", ["offerId"])
+    .index("by_hold", ["holdId"])
+    .index("by_attempt", ["attemptId"])
+    .index("by_intent", ["intentId"])
+    .index("by_driver", ["driverId"])
+    .index("by_seller", ["sellerId"]),
+  // Explicitly held evidence only. No arbitrary resolution or automatic refunds.
+  paidSeatPaymentReviews: defineTable({
+    attemptId: v.optional(v.id("paidSeatPaymentAttempts")),
+    offerId: v.optional(v.id("paidSeatOffers")),
+    holdId: v.optional(v.id("paidSeatHolds")),
+    driverId: v.optional(v.string()),
+    sellerId: v.optional(v.string()),
+    paymentIntentId: v.optional(v.string()),
+    eventId: v.optional(v.string()),
+    amountCents: v.optional(v.number()),
+    currency: v.optional(v.string()),
+    reason: v.string(),
+    status: v.literal("held"),
+    createdAt: v.number(),
+  })
+    .index("by_attempt", ["attemptId"])
+    .index("by_intent", ["paymentIntentId"])
+    .index("by_driver", ["driverId"])
+    .index("by_seller", ["sellerId"]),
   paidSeatEventCancellations: defineTable({
     teamId: v.id("teams"),
     raceEventId: v.id("raceEvents"),
@@ -38,6 +121,7 @@ export default defineSchema({
       v.literal("ready"),
       v.literal("expired"),
       v.literal("released"),
+      v.literal("confirmed"),
       v.literal("review")
     ),
     queuedAt: v.number(),
@@ -49,6 +133,8 @@ export default defineSchema({
     reason: v.optional(v.string()),
     readyNotifiedAt: v.optional(v.number()),
     expiryReminderSentAt: v.optional(v.number()),
+    paymentAttemptId: v.optional(v.id("paidSeatPaymentAttempts")),
+    purchaseId: v.optional(v.id("paidSeatPurchases")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

@@ -35,15 +35,16 @@ export const begin = internalMutation({
 
 export const complete = internalMutation({
   args: { key: v.string() },
-  handler: async (ctx, { key }) => {
-    const rows = await ctx.db
-      .query("accountOperations")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .collect()
-    for (const row of rows)
-      await ctx.db.patch(row._id, { status: "completed", updatedAt: Date.now() })
-  },
+  handler: async (ctx, { key }) => completeAccountOperation(ctx, key),
 })
+export async function completeAccountOperation(ctx: MutationCtx, key: string) {
+  const rows = await ctx.db
+    .query("accountOperations")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .collect()
+  for (const row of rows)
+    await ctx.db.patch(row._id, { status: "completed", updatedAt: Date.now() })
+}
 
 /** A failed/uncertain external operation stays durable for support investigation.
  * Never expire a lock based on elapsed time: the provider may have accepted the request. */

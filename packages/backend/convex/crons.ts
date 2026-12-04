@@ -41,4 +41,10 @@ crons.interval(
   internal.paidSeatInventory.sweepExpired
 )
 
+crons.interval(
+  "recover versioned seat payment attempts",
+  { minutes: 5 },
+  internal.paidSeatCheckout.sweep
+)
+
 export default crons

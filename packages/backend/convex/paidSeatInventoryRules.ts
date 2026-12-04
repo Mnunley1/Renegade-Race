@@ -34,8 +34,10 @@ export async function assertLegacyAdmission(ctx: QueryCtx, teamCarId: Id<"teamCa
     throw new Error("This car uses versioned paid-seat inventory; legacy admissions are closed")
 }
 export const occupiesCapacity = (row: Doc<"paidSeatHolds">, now = Date.now()) =>
-  row.status === "review" || (row.status === "held" && now < row.expiresAt)
-export const LIVE_HOLD_STATUSES = ["held", "review", "waitlisted", "ready"] as const
+  row.status === "confirmed" ||
+  row.status === "review" ||
+  (row.status === "held" && now < row.expiresAt)
+export const LIVE_HOLD_STATUSES = ["held", "confirmed", "review", "waitlisted", "ready"] as const
 
 export async function poolHolds(ctx: QueryCtx, poolId: Id<"paidSeatPools">) {
   const rows: Doc<"paidSeatHolds">[] = []
