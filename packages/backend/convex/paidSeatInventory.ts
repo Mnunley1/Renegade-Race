@@ -26,6 +26,7 @@ import {
 } from "./seatAuthorization"
 import { requireIdentity } from "./seatHelpers"
 import { hasOutstandingSeatRefunds, hasPlannedSeatRefundDue } from "./seatRefundLiability"
+import { reserveAccountOperation } from "./accountOperations"
 
 const HOLD_MS = 48 * 60 * 60 * 1000
 const PAYMENT_INTENT_ID = /^pi_[A-Za-z0-9]+$/
@@ -327,6 +328,10 @@ export async function releaseOfferInventory(
   reason: string
 ) {
   const rows = await liveOfferHolds(ctx, offerId)
+  if (rows.some((h) => h.status === "confirmed" || (h.status === "review" && !!h.purchaseId)))
+    throw new Error(
+      "A confirmed purchase requires operator cancellation/refund review; it cannot be withdrawn"
+    )
   for (const h of rows) {
     if (h.status === "review" || ["released", "expired"].includes(h.status)) continue
     await ctx.db.patch(h._id, {
@@ -378,6 +383,49 @@ export async function cancelEventInventory(
       await audit(ctx, p._id, "paid_seat_event_cancelled", { actor: actorId, metadata: { reason } })
     }
     for (const h of await poolHolds(ctx, p._id)) {
+      if (h.status === "confirmed") {
+        const purchase = h.purchaseId ? await ctx.db.get(h.purchaseId) : null
+        if (!purchase) throw new Error("Confirmed seat purchase evidence is missing")
+        const old = await ctx.db
+          .query("paidSeatPaymentReviews")
+          .withIndex("by_attempt", (q) => q.eq("attemptId", purchase.attemptId))
+          .first()
+        if (!old)
+          await ctx.db.insert("paidSeatPaymentReviews", {
+            attemptId: purchase.attemptId,
+            offerId: h.offerId,
+            holdId: h._id,
+            driverId: h.driverId,
+            sellerId: h.sellerId,
+            paymentIntentId: purchase.intentId,
+            amountCents: purchase.quote.totalCents,
+            currency: "usd",
+            reason: "Event canceled; full-payment refund requires operator review",
+            status: "held",
+            createdAt: Date.now(),
+          })
+        await ctx.db.patch(purchase._id, { status: "review", updatedAt: Date.now() })
+        const reviewReason = "Event canceled; full-payment refund requires operator review"
+        await ctx.db.patch(h._id, { status: "review", reason: reviewReason, updatedAt: Date.now() })
+        const attempt = await ctx.db.get(purchase.attemptId)
+        if (!attempt) throw new Error("Confirmed payment attempt evidence is missing")
+        await ctx.db.patch(attempt._id, {
+          status: "review",
+          reason: reviewReason,
+          updatedAt: Date.now(),
+        })
+        await reserveAccountOperation(
+          ctx,
+          `paid-seat-full:${attempt._id}`,
+          [attempt.driverId, attempt.sellerId],
+          true
+        )
+        if (!old)
+          await audit(ctx, purchase.offerId, "paid_seat_payment_review", {
+            metadata: { attemptId: attempt._id, reason: reviewReason },
+          })
+        continue
+      }
       if (h.status === "review" || ["released", "expired"].includes(h.status)) continue
       await ctx.db.patch(h._id, {
         status: "released",
@@ -486,7 +534,7 @@ export const reconcilePool = internalMutation({
   args: { poolId: v.id("paidSeatPools") },
   handler: async (ctx, { poolId }) => promote(ctx, poolId),
 })
-async function liveReservation(
+export async function liveReservation(
   ctx: QueryCtx,
   holdId: Id<"paidSeatHolds">,
   offerVersionId: Id<"paidSeatOfferVersions">

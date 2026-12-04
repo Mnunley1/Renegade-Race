@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { PaidSeatBookingDetail, PaidSeatWorkspace } from "@/components/grid/paid-seat-workspace"
 import type { Id } from "@/lib/convex"
 
+const INVENTORY_DEADLINE = /Inventory deadline/
 const EVENT_ZONE = /America\/New_York/
 const FINANCIAL_QUERY = /agreement|payment|checkout|stripe/i
 const INQUIRY_NOTICE = /An inquiry reserves nothing/
@@ -459,4 +460,31 @@ it("labels existing booking identity as an account name and uses a generic missi
   state.booking = { ...booking(), driverAccountName: undefined }
   rerender(<PaidSeatBookingDetail id={"legacy-booking" as Id<"seatBookings">} />)
   expect(screen.getByText("Driver account")).toBeVisible()
+})
+
+it("keeps a verified purchase active after its former hold deadline without offering another payment", () => {
+  state.driver = {
+    offers: [
+      {
+        ...offer(),
+        current: false,
+        inventory: { status: "confirmed", holdsInventory: true, expiresAt: Date.now() - 1000 },
+      },
+    ],
+    bookings: [],
+    limit: 100,
+  }
+  render(<PaidSeatWorkspace />)
+  fireEvent.change(screen.getByLabelText("Workspace status filter"), {
+    target: { value: "active" },
+  })
+  expect(screen.getByText("June Endurance Race")).toBeVisible()
+  expect(
+    screen.getByText(
+      "Full payment and seat purchase confirmed. Contact support for cancellation or refund review."
+    )
+  ).toBeVisible()
+  expect(screen.queryByText(HISTORICAL_PROPOSAL)).not.toBeInTheDocument()
+  expect(screen.queryByText(INVENTORY_DEADLINE)).not.toBeInTheDocument()
+  expect(screen.getByRole("button", { name: "Pay for seat — unavailable" })).toBeDisabled()
 })

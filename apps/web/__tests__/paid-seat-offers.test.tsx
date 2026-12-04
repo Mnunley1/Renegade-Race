@@ -4,6 +4,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { PaidSeatOfferDetail, PaidSeatOffers } from "@/components/grid/paid-seat-offers"
 import type { Id } from "@/lib/convex"
 
+vi.mock("@/components/grid/paid-seat-checkout", () => ({
+  PaidSeatCheckout: ({ offerId }: { offerId: string }) => (
+    <section aria-label="Seat checkout" data-offer-id={offerId}>
+      Checkout requires a verified payable agreement.
+    </section>
+  ),
+}))
 const FINANCIAL_ACTION = /pay|sign|accept|book/i
 const NO_RESERVED_SEAT = /No seat is reserved/
 const state = vi.hoisted(() => ({

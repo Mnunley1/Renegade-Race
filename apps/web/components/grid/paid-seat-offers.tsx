@@ -12,6 +12,7 @@ import { useAccountActivity } from "@/hooks/useAccountAuth"
 import { api, type Id } from "@/lib/convex"
 import { paidSeatOffersEnabled } from "@/lib/grid-rollout"
 import { centsToDollarInput, dollarsToCents } from "@/lib/rental-money"
+import { PaidSeatCheckout } from "./paid-seat-checkout"
 
 const OFFSET_RE = /(Z|[+-]\d{2}:\d{2})$/i
 const notice = "Review offers and inventory status below. Signing and payment are not enabled."
@@ -21,7 +22,7 @@ const money = (cents: number) =>
 type Experience = "beginner" | "intermediate" | "advanced" | "professional"
 
 type Inventory = {
-  status: "none" | "held" | "waitlisted" | "ready" | "expired" | "released" | "review"
+  status: "none" | "held" | "waitlisted" | "ready" | "expired" | "released" | "review" | "confirmed"
   expiresAt?: number
   holdsInventory: boolean
 }
@@ -39,6 +40,8 @@ function InventoryStatus({
       ? "expired"
       : (inventory?.status ?? "none")
   const messages = {
+    confirmed:
+      "Full payment and seat purchase confirmed. Contact support for cancellation or refund review.",
     none: "No seat is reserved. Team approval is required to request an inventory hold.",
     held: "Seat held temporarily for this offer. Signing and payment are not enabled.",
     waitlisted:
@@ -54,19 +57,22 @@ function InventoryStatus({
   return (
     <div className="w-full min-w-0 space-y-2 rounded-lg border p-4 text-sm" role="status">
       <p className="font-medium">{messages[status]}</p>
-      {inventory?.expiresAt !== undefined && status !== "none" && status !== "released" && (
-        <p>
-          {status === "held" ? "Hold expires" : "Inventory deadline"}:{" "}
-          <time dateTime={new Date(inventory.expiresAt).toISOString()}>
-            {new Date(inventory.expiresAt).toLocaleString("en-US", {
-              timeZone,
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}{" "}
-            ({timeZone})
-          </time>
-        </p>
-      )}
+      {inventory?.expiresAt !== undefined &&
+        status !== "none" &&
+        status !== "released" &&
+        status !== "confirmed" && (
+          <p>
+            {status === "held" ? "Hold expires" : "Inventory deadline"}:{" "}
+            <time dateTime={new Date(inventory.expiresAt).toISOString()}>
+              {new Date(inventory.expiresAt).toLocaleString("en-US", {
+                timeZone,
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}{" "}
+              ({timeZone})
+            </time>
+          </p>
+        )}
       <p className="text-muted-foreground">
         Approval creates a combined signing/payment hold of up to 48 hours, capped at event
         check-in, only when inventory is available. Waitlisting reserves nothing. The server
@@ -1055,6 +1061,7 @@ function OfferDetail({ id }: { id: Id<"paidSeatOffers"> }) {
           </section>
         </article>
       ))}
+      <PaidSeatCheckout expectedRevision={offer.revision} offerId={offer._id} />
       {offer.conversationIds.length > 0 && (
         <nav aria-label="Offer conversations" className="flex flex-wrap gap-3">
           {offer.conversationIds.map((conversationId) => (

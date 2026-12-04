@@ -373,13 +373,30 @@ export const retireSeller = internalMutation({
       .collect()
     if (
       inventoryHolds.some(
-        (h) => h.status === "review" || (h.status === "held" && h.expiresAt > Date.now())
+        (h) =>
+          h.status === "confirmed" ||
+          h.status === "review" ||
+          (h.status === "held" && h.expiresAt > Date.now())
       ) ||
       captureReviews.length
     )
       throw new Error(
         "Resolve paid-seat inventory and captured-payment review before seller retirement"
       )
+    const fullAttempts = await ctx.db
+      .query("paidSeatPaymentAttempts")
+      .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
+      .collect()
+    const fullPurchases = await ctx.db
+      .query("paidSeatPurchases")
+      .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
+      .first()
+    const fullReview = await ctx.db
+      .query("paidSeatPaymentReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))
+      .first()
+    if (fullPurchases || fullReview || fullAttempts.some((a) => a.status !== "expired"))
+      throw new Error("Resolve full-payment seat obligations before seller retirement")
     const reviews = await ctx.db
       .query("seatSettlementReviews")
       .withIndex("by_seller", (q) => q.eq("sellerId", association.sellerId))

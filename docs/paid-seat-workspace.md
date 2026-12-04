@@ -38,8 +38,11 @@ their own booking access; removed delegates cannot retain current team access.
 
 **Signing and payment controls are unavailable in every state in this slice.**
 No signing/provider module or payment mutation is imported by the new workspace,
-and its server capabilities are always false. REN-83 and REN-84 must complete
-separate verified integrations before enabling either control. The legacy booking
+and its workspace signing/payment capabilities remain false. The offer page now
+contains the separate [REN-84 gated checkout panel](paid-seat-checkout.md), which
+shows the frozen quote but cannot start payment while the agreement boundary is
+closed. REN-83 and REN-84 must complete separate verified integrations before
+enabling either control. The legacy booking
 detail exposes no cancellation/refund mutation that could move money.
 
 ## Private in-app notices

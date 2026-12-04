@@ -6,6 +6,7 @@ import { Button } from "@workspace/ui/components/button"
 import { useConvexAuth, useQuery } from "convex/react"
 import Link from "next/link"
 import { Component, type ReactNode } from "react"
+import { FullSeatPaymentReview } from "@/components/full-seat-payment-review"
 import { PageHeader } from "@/components/page-header"
 import { SeatCaptureReview } from "@/components/seat-capture-review"
 
@@ -80,7 +81,12 @@ function OperatorGate({ viewerId }: { viewerId: string }) {
         </Link>
       </div>
     )
-  return <CaptureQueue />
+  return (
+    <div className="min-w-0 space-y-6">
+      <CaptureQueue />
+      <FullPaymentQueue />
+    </div>
+  )
 }
 
 function CaptureQueue() {
@@ -106,6 +112,29 @@ function CaptureQueue() {
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+function FullPaymentQueue() {
+  const reviews = useQuery(api.paidSeatPayments.reviewQueue, {})
+  if (reviews === undefined) return <output>Loading full-payment seat reviews…</output>
+  return (
+    <section aria-label="Full-payment seat reviews" className="min-w-0 space-y-4">
+      <h2 className="font-semibold text-lg">Full-payment seat reviews</h2>
+      {reviews.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          No full-payment review records. This does not establish signing or payment readiness.
+        </p>
+      ) : (
+        <ul className="min-w-0 space-y-4">
+          {reviews.map((review) => (
+            <li className="min-w-0" key={review._id}>
+              <FullSeatPaymentReview review={review} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

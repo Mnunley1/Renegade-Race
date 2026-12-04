@@ -550,3 +550,10 @@ configuration, synthetic passwords and authorization boundaries are unchanged.
 The 30-second resend cooldown complements Clerk's own rate limits. Staging
 acceptance requires both the driver and authorized seller's populated workspace;
 provider sign-in alone is insufficient. No production release is authorized.
+
+## Gated full-payment seat engine (REN-84)
+
+See [full-payment checkout and recovery](paid-seat-checkout.md) for the additive
+backend-first staging deployment, disabled agreement boundary, refund dependencies
+and required provider acceptance before payment enablement. Passing the local
+engine tests or deploying this slice does not authorize a payable seat checkout.
