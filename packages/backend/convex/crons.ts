@@ -35,4 +35,22 @@ crons.daily(
   api.webhookIdempotency.cleanupOldWebhookEvents
 )
 
+crons.interval(
+  "expire versioned paid-seat inventory",
+  { minutes: 1 },
+  internal.paidSeatInventory.sweepExpired
+)
+
+crons.interval(
+  "recover versioned seat payment attempts",
+  { minutes: 5 },
+  internal.paidSeatCheckout.sweep
+)
+
+crons.interval(
+  "recover full-payment seat refunds",
+  { minutes: 5 },
+  internal.paidSeatFullRefundProvider.sweep
+)
+
 export default crons

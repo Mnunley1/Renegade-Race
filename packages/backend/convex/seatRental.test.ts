@@ -71,25 +71,50 @@ function adminIdentity() {
   return { subject: ADMIN, publicMetadata: { role: "admin" }, orgRole: "admin" }
 }
 
-async function seedUser(
-  t: ReturnType<typeof convexTest>,
+function seedUser(
+  t: ReturnType<typeof createTest>,
   externalId: string,
   name: string,
   contact?: { email?: string; phone?: string }
 ) {
-  return await t.run(async (ctx) =>
-    ctx.db.insert("users", {
-      externalId,
-      name,
-      email: contact?.email,
-      phone: contact?.phone,
-    })
-  )
+  return t.run(async (ctx) => {
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("by_external_id", (q) => q.eq("externalId", externalId))
+      .unique()
+    const data = { name, email: contact?.email, phone: contact?.phone }
+    if (existing) {
+      await ctx.db.patch(existing._id, data)
+      return existing._id
+    }
+    return ctx.db.insert("users", { externalId, ...data })
+  })
 }
 
-async function seedTeam(t: ReturnType<typeof convexTest>, ownerId = OWNER) {
-  return await t.run(async (ctx) =>
-    ctx.db.insert("teams", {
+async function seedTeam(t: ReturnType<typeof createTest>, ownerId = OWNER) {
+  const teamId = await t.run(async (ctx) => {
+    for (const externalId of [DRIVER_A, DRIVER_B, DRIVER_C, STRANGER, ADMIN]) {
+      const existing = await ctx.db
+        .query("users")
+        .withIndex("by_external_id", (q) => q.eq("externalId", externalId))
+        .unique()
+      if (!existing) await ctx.db.insert("users", { externalId, name: externalId })
+    }
+    let owner = await ctx.db
+      .query("users")
+      .withIndex("by_external_id", (q) => q.eq("externalId", ownerId))
+      .unique()
+    if (!owner) {
+      const id = await ctx.db.insert("users", {
+        externalId: ownerId,
+        name: "Host",
+        stripeAccountId: "acct_seatfixture",
+      })
+      owner = (await ctx.db.get(id))!
+    }
+    if (!owner.stripeAccountId)
+      await ctx.db.patch(owner._id, { stripeAccountId: "acct_seatfixture" })
+    return ctx.db.insert("teams", {
       ownerId,
       name: "Gridlock Racing",
       description: "Endurance team",
@@ -97,18 +122,32 @@ async function seedTeam(t: ReturnType<typeof convexTest>, ownerId = OWNER) {
       specialties: ["Endurance"],
       availableSeats: 4,
       requirements: [],
-      contactInfo: {
-        phone: "555-0199",
-        email: "team@secret.example",
-      },
+      contactInfo: { phone: "555-0199", email: "team@secret.example" },
       isActive: true,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     })
+  })
+  const owner = await t.run((ctx) =>
+    ctx.db
+      .query("users")
+      .withIndex("by_external_id", (q) => q.eq("externalId", ownerId))
+      .unique()
   )
+  await t.mutation(internal.seatAuthorization.bootstrapSeller, {
+    teamId,
+    sellerId: ownerId,
+    stripeAccountId: owner!.stripeAccountId!,
+    operatorId: "fixture_operator",
+    evidenceRef: "Synthetic unit fixture ownership",
+    consentRef: "Synthetic unit fixture consent",
+    legalSellerName: "Fixture Seller",
+    verifiedStripeOwnerId: ownerId,
+  })
+  return teamId
 }
 
-async function seedCatalog(t: ReturnType<typeof convexTest>, teamId: Id<"teams">) {
+async function seedCatalog(t: ReturnType<typeof createTest>, teamId: Id<"teams">) {
   const asOwner = t.withIdentity({ subject: OWNER })
   const seriesId = await asOwner.mutation(api.raceSeries.create, {
     name: "World Racing League",
@@ -127,7 +166,7 @@ async function seedCatalog(t: ReturnType<typeof convexTest>, teamId: Id<"teams">
 }
 
 async function seedOffering(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   teamId: Id<"teams">,
   eventId: Id<"raceEvents">,
   spotCount = 1

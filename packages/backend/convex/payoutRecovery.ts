@@ -40,6 +40,29 @@ export function recoveryCase(ctx: QueryCtx, subject: string) {
     .unique()
 }
 export async function assertRecoveryPaymentAllowed(ctx: QueryCtx, subject: string) {
+  const seatReview = await ctx.db
+    .query("seatSettlementReviews")
+    .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+    .filter((q) => q.eq(q.field("status"), "held"))
+    .first()
+  const captureReview = await ctx.db
+    .query("paidSeatCaptureReviews")
+    .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+    .first()
+  const fullSeatReview = await ctx.db
+    .query("paidSeatPaymentReviews")
+    .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+    .first()
+  const fullRefundReview = await ctx.db
+    .query("paidSeatFullRefundReviews")
+    .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+    .filter((q) => q.eq(q.field("status"), "held"))
+    .first()
+  if (seatReview || captureReview || fullSeatReview || fullRefundReview)
+    throwError(
+      ErrorCode.PAYOUT_VERIFICATION_REQUIRED,
+      "Seat refund settlement requires operator review. Payments remain on hold."
+    )
   const c = await recoveryCase(ctx, subject)
   if (!c) return
   const user = await ctx.db

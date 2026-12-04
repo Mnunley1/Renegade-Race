@@ -10,7 +10,7 @@ import { Separator } from "@workspace/ui/components/separator"
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useLayoutEffect, useRef, useState } from "react"
 import {
   authReturnLink,
   readClerkTicket,
@@ -41,13 +41,22 @@ function SignUpPageContent() {
     searchParams.get("redirect_url") || (ticketContext ? "/motorsports/organization" : null)
   )
   const invitedSignup = ticketContext?.status === "sign_up"
-  useEffect(() => {
+  const mounted = useRef(true)
+  const signedIn = useRef(isSignedIn)
+  useLayoutEffect(() => {
+    signedIn.current = isSignedIn
+  }, [isSignedIn])
+  useLayoutEffect(() => {
+    mounted.current = true
     if (ticketContext) stripClerkTicketFromAddress()
+    return () => {
+      mounted.current = false
+    }
   }, [ticketContext])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isLoaded || (ticketContext && !invitedSignup)) {
+    if (!isLoaded || isLoading || (ticketContext && (!invitedSignup || isSignedIn))) {
       return
     }
 
@@ -70,6 +79,8 @@ function SignUpPageContent() {
           : { emailAddress: email }),
       })
 
+      if (invitedSignup && (!mounted.current || signedIn.current)) return
+
       // Check if email verification is needed
       if (result.status === "missing_requirements") {
         // Check if email verification is actually needed
@@ -83,9 +94,11 @@ function SignUpPageContent() {
             await signUp.prepareEmailAddressVerification({
               strategy: "email_code",
             })
+            if (invitedSignup && (!mounted.current || signedIn.current)) return
             // Redirect to verification page
             router.push(authReturnLink("/verify-email", redirectUrl))
           } catch (verifyErr: unknown) {
+            if (invitedSignup && (!mounted.current || signedIn.current)) return
             const verifyError = verifyErr as ClerkError
             handleError(verifyError, { showToast: false })
             setError(
@@ -94,7 +107,10 @@ function SignUpPageContent() {
             )
             setIsLoading(false)
             // Still redirect to verification page so user can resend
-            setTimeout(() => router.push(authReturnLink("/verify-email", redirectUrl)), 2000)
+            setTimeout(() => {
+              if (invitedSignup && (!mounted.current || signedIn.current)) return
+              router.push(authReturnLink("/verify-email", redirectUrl))
+            }, 2000)
           }
         } else {
           // If sign-up is complete, redirect to home
@@ -105,12 +121,13 @@ function SignUpPageContent() {
         if (result.createdSessionId && setActive) {
           await setActive({ session: result.createdSessionId })
         }
-        router.push(redirectUrl)
+        if (!invitedSignup || mounted.current) router.push(redirectUrl)
       } else {
         // Unknown status, redirect to verification page as fallback
         router.push(authReturnLink("/verify-email", redirectUrl))
       }
     } catch (err: unknown) {
+      if (invitedSignup && (!mounted.current || signedIn.current)) return
       const clerkError = err as ClerkError
       handleError(clerkError, { showToast: false })
       setError(clerkError?.errors?.[0]?.message || "Failed to create account")

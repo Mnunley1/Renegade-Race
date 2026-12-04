@@ -9,7 +9,7 @@ import { AccountAuthBoundary } from "@/components/account-auth-boundary"
 import { useAccountActivity } from "@/hooks/useAccountAuth"
 import { api, type Id } from "@/lib/convex"
 import { formatDateForDisplay } from "@/lib/date-utils"
-import { gridSeatsEnabled } from "@/lib/grid-rollout"
+import { gridSeatsEnabled, paidSeatOffersEnabled } from "@/lib/grid-rollout"
 import { SeatsUnavailable } from "./seat-announcements"
 export function SeatWorkspace() {
   return gridSeatsEnabled() ? (
@@ -109,6 +109,8 @@ function Workspace() {
         <Link href="/motorsports/profile/driver">Driver profile</Link>
         <Link href="/motorsports/applications">Applications</Link>
         <Link href="/messages">Inquiries in messages</Link>
+        {paidSeatOffersEnabled() && <Link href="/motorsports/offers">Versioned seat offers</Link>}
+        {paidSeatOffersEnabled() && <Link href="/motorsports/bookings">Seat workspace</Link>}
       </nav>
       {error && <p role="alert">{error}</p>}
       {data.teams.length === 0 ? (

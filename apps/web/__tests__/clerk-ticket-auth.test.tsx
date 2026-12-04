@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   loaded: true,
   createSignIn: vi.fn(),
   createSignUp: vi.fn(),
+  prepareSignup: vi.fn(),
   setActive: vi.fn(),
   push: vi.fn(),
 }))
@@ -27,7 +28,11 @@ vi.mock("@clerk/nextjs", () => ({
   useSignUp: () => ({
     isLoaded: state.loaded,
     setActive: state.setActive,
-    signUp: { create: state.createSignUp },
+    signUp: {
+      create: state.createSignUp,
+      unverifiedFields: ["email_address"],
+      prepareEmailAddressVerification: state.prepareSignup,
+    },
   }),
 }))
 
@@ -49,6 +54,7 @@ beforeEach(() => {
   state.createSignUp
     .mockReset()
     .mockResolvedValue({ status: "complete", createdSessionId: "new-session" })
+  state.prepareSignup.mockReset().mockResolvedValue(undefined)
   state.setActive.mockReset().mockResolvedValue(undefined)
   window.history.replaceState(null, "", `/sign-in?${state.params}`)
 })
@@ -231,4 +237,105 @@ it("leaves failed ticket mode through a full document navigation rather than ret
   // Next Link intercepts clicks; an ordinary anchor must leave the in-memory ticket component.
   const click = new MouseEvent("click", { bubbles: true, cancelable: true })
   expect(link.dispatchEvent(click)).toBe(true)
+})
+
+function submitInvitedSignup() {
+  fireEvent.click(screen.getByRole("checkbox"))
+  fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!)
+}
+
+it("does not activate an invited signup that completes after leaving the page", async () => {
+  state.params = params("sign_up")
+  let finish!: (value: unknown) => void
+  state.createSignUp.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+  )
+  const view = render(<SignUpPage />)
+  submitInvitedSignup()
+  await waitFor(() => expect(state.createSignUp).toHaveBeenCalledTimes(1))
+  view.unmount()
+  await act(async () => finish({ status: "complete", createdSessionId: "stale-session" }))
+  expect(state.setActive).not.toHaveBeenCalled()
+  expect(state.push).not.toHaveBeenCalled()
+})
+
+it("does not replace another sign-in while invitation signup is pending", async () => {
+  state.params = params("sign_up")
+  let finish!: (value: unknown) => void
+  state.createSignUp.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+  )
+  const view = render(<SignUpPage />)
+  submitInvitedSignup()
+  await waitFor(() => expect(state.createSignUp).toHaveBeenCalledTimes(1))
+  state.signedIn = true
+  view.rerender(<SignUpPage />)
+  await act(async () => finish({ status: "complete", createdSessionId: "stale-session" }))
+  expect(state.setActive).not.toHaveBeenCalled()
+  expect(state.push).not.toHaveBeenCalled()
+})
+
+it("does not navigate after leaving while an invited signup session activates", async () => {
+  state.params = params("sign_up")
+  let finish!: () => void
+  state.setActive.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve
+      })
+  )
+  const view = render(<SignUpPage />)
+  submitInvitedSignup()
+  await waitFor(() => expect(state.setActive).toHaveBeenCalled())
+  view.unmount()
+  await act(async () => finish())
+  expect(state.push).not.toHaveBeenCalled()
+})
+
+it.each([
+  "leave",
+  "sign-in",
+])("does not navigate when invited verification preparation finishes after %s", async (mode) => {
+  state.params = params("sign_up")
+  state.createSignUp.mockResolvedValue({ status: "missing_requirements" })
+  let finish!: () => void
+  state.prepareSignup.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve
+      })
+  )
+  const view = render(<SignUpPage />)
+  submitInvitedSignup()
+  await waitFor(() => expect(state.prepareSignup).toHaveBeenCalled())
+  if (mode === "leave") view.unmount()
+  else {
+    state.signedIn = true
+    view.rerender(<SignUpPage />)
+  }
+  await act(async () => finish())
+  expect(state.push).not.toHaveBeenCalled()
+  expect(state.setActive).not.toHaveBeenCalled()
+})
+
+it("does not run delayed invited verification recovery after leaving", async () => {
+  state.params = params("sign_up")
+  state.createSignUp.mockResolvedValue({ status: "missing_requirements" })
+  state.prepareSignup.mockRejectedValue(new Error("Synthetic verification failure"))
+  const timeout = vi.spyOn(window, "setTimeout")
+  const view = render(<SignUpPage />)
+  submitInvitedSignup()
+  await screen.findByText(/Account created but failed to send verification/)
+  const delayed = timeout.mock.calls.find((call) => call[1] === 2000)?.[0]
+  expect(typeof delayed).toBe("function")
+  view.unmount()
+  if (typeof delayed === "function") act(() => delayed())
+  expect(state.push).not.toHaveBeenCalled()
+  timeout.mockRestore()
 })

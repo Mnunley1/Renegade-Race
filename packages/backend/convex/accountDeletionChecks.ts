@@ -1,3 +1,4 @@
+import { hasOutstandingSeatRefunds, hasPlannedSeatRefundDue } from "./seatRefundLiability"
 import type { QueryCtx } from "./_generated/server"
 
 /** Financial history stays intact; only live obligations prevent provider deletion. */
@@ -108,6 +109,121 @@ export async function additionalDeletionBlockers(ctx: QueryCtx, subject: string)
     )
   )
     reasons.push("Active seat bookings or payments must be resolved before deleting your account.")
+  // Keep the verified seller identity while it owns the paid-seat business. Delegate
+  // grants confer no seller liability; removing an org member must remain possible.
+  const paidOffers = await ctx.db
+    .query("paidSeatOffers")
+    .withIndex("by_driver", (q) => q.eq("driverId", subject))
+    .collect()
+  if (paidOffers.some((o) => o.status === "proposed"))
+    reasons.push("Withdraw open paid-seat offers before deleting your account.")
+  const seatSeller = await ctx.db
+    .query("seatFinancialAssociations")
+    .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+    .filter((q) => q.eq(q.field("retiredAt"), undefined))
+    .first()
+  if (seatSeller)
+    reasons.push(
+      "Resolve your paid-seat seller association with support before deleting your account."
+    )
+  const inventoryHolds = await ctx.db
+    .query("paidSeatHolds")
+    .withIndex("by_driver", (q) => q.eq("driverId", subject))
+    .collect()
+  const fullAttempts = [
+    ...(await ctx.db
+      .query("paidSeatPaymentAttempts")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatPaymentAttempts")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  const fullPurchases = [
+    ...(await ctx.db
+      .query("paidSeatPurchases")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatPurchases")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  const fullReviews = [
+    ...(await ctx.db
+      .query("paidSeatPaymentReviews")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatPaymentReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  const fullRefundPlans = [
+    ...(await ctx.db
+      .query("paidSeatFullRefundPlans")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatFullRefundPlans")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  if (
+    fullRefundPlans.length ||
+    fullAttempts.some((a) => a.status !== "expired") ||
+    fullPurchases.length ||
+    fullReviews.length
+  )
+    reasons.push(
+      "Full-payment seat obligations require support resolution before account deletion."
+    )
+  const captureReviews = [
+    ...(await ctx.db
+      .query("paidSeatCaptureReviews")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("paidSeatCaptureReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+  ]
+  if (
+    inventoryHolds.some(
+      (h) => h.status === "review" || (h.status === "held" && h.expiresAt > Date.now())
+    ) ||
+    captureReviews.length
+  )
+    reasons.push(
+      "Paid-seat inventory or captured-payment review must resolve before deleting your account."
+    )
+  const seatReviews = [
+    ...(await ctx.db
+      .query("seatSettlementReviews")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("seatSettlementReviews")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+  ]
+  const seatAttempts = [
+    ...(await ctx.db
+      .query("seatRefundAttempts")
+      .withIndex("by_seller", (q) => q.eq("sellerId", subject))
+      .collect()),
+    ...(await ctx.db
+      .query("seatRefundAttempts")
+      .withIndex("by_driver", (q) => q.eq("driverId", subject))
+      .collect()),
+  ]
+  if (
+    seatReviews.some((r) => r.status === "held") ||
+    hasOutstandingSeatRefunds(seatAttempts) ||
+    seats.some(hasPlannedSeatRefundDue)
+  )
+    reasons.push("Seat refunds or settlement review must resolve before deleting your account.")
   const damage = [
     ...(await ctx.db
       .query("damageInvoices")

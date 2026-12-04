@@ -24,6 +24,7 @@ type CheckoutParams = {
 
 type RefundParams = {
   payment_intent?: string
+  metadata?: Record<string, string>
   amount?: number
   reverse_transfer?: boolean
   refund_application_fee?: boolean
@@ -40,11 +41,15 @@ type ConnectAccount = {
 
 const { refundsCreate, checkoutSessionsCreate, customersCreate, accountsRetrieve } = vi.hoisted(
   () => ({
-    refundsCreate: vi.fn(
-      async (_params?: RefundParams, _options?: { idempotencyKey?: string }) => ({
-        id: "re_test_123",
-      })
-    ),
+    refundsCreate: vi.fn(async (params?: RefundParams, _options?: { idempotencyKey?: string }) => ({
+      id: `re_${params?.payment_intent}`,
+      status: "succeeded",
+      amount: params?.amount,
+      currency: "usd",
+      payment_intent: params?.payment_intent,
+      charge: `ch_${params?.payment_intent}`,
+      metadata: params?.metadata ?? {},
+    })),
     checkoutSessionsCreate: vi.fn(async (params?: CheckoutParams) => ({
       id: `cs_${params?.metadata?.phase ?? "seat"}`,
       url: "https://checkout.stripe.test/session",
@@ -66,7 +71,24 @@ const { refundsCreate, checkoutSessionsCreate, customersCreate, accountsRetrieve
 vi.mock("./r2", () => ({ r2: {} }))
 vi.mock("stripe", () => ({
   default: class {
-    refunds = { create: refundsCreate }
+    refunds = {
+      create: async (params?: RefundParams, options?: { idempotencyKey?: string }) => {
+        const value = await refundsCreate(params, options)
+        providerRefunds.set(value.id, value)
+        return value
+      },
+      retrieve: (id: string) => {
+        const r = providerRefunds.get(id)
+        if (!r) throw new Error("No provider refund")
+        return r
+      },
+      list: ({ charge }: { charge: string }) =>
+        (function* () {
+          for (const r of providerRefunds.values()) if (r.charge === charge) yield r
+        })(),
+    }
+    paymentIntents = { retrieve: async (id: string) => (await providerCapture(id)).pi }
+    charges = { retrieve: async (id: string) => (await providerCapture(id.slice(3))).charge }
     checkout = { sessions: { create: checkoutSessionsCreate } }
     customers = {
       create: customersCreate,
@@ -83,6 +105,64 @@ vi.mock("./rateLimiter", () => ({
 process.env.STRIPE_SECRET_KEY = "sk_test_dummy"
 process.env.WEB_URL = "https://renegaderace.test"
 
+// Legacy checkout tests mirror their captured-payment fixture into the provider
+// mock. Separate signed-webhook tests use independently specified Stripe objects.
+let activeTest: ReturnType<typeof createTest>
+const providerRefunds = new Map<string, Awaited<ReturnType<typeof refundsCreate>>>()
+async function providerCapture(paymentIntentId: string) {
+  const binding = await activeTest.run(async ({ db }) => {
+    const deposit = await db
+      .query("seatBookings")
+      .withIndex("by_stripe_deposit_payment_intent", (q) =>
+        q.eq("stripeDepositPaymentIntentId", paymentIntentId)
+      )
+      .unique()
+    const balance = await db
+      .query("seatBookings")
+      .withIndex("by_stripe_balance_payment_intent", (q) =>
+        q.eq("stripeBalancePaymentIntentId", paymentIntentId)
+      )
+      .unique()
+    if (!(deposit || balance)) throw new Error("Missing provider fixture")
+    return { booking: (deposit ?? balance)!, phase: deposit ? "deposit" : "balance" }
+  })
+  const b = binding.booking
+  const base = binding.phase === "deposit" ? b.depositCents : b.balanceCents
+  const gross = grossUpForStripeCardFees(base)
+  const { platformFee } = calculatePlatformFeeAmount(base, b.platformFeePercentage ?? 5)
+  const metadata = {
+    bookingType: "seat",
+    phase: binding.phase,
+    seatBookingId: b._id,
+    driverId: b.driverId,
+    hostUserId: b.hostUserId,
+    platformFee: String(platformFee),
+    processingFee: String(gross - base),
+  }
+  return {
+    pi: {
+      id: paymentIntentId,
+      status: "succeeded",
+      currency: "usd",
+      livemode: false,
+      amount_received: gross,
+      latest_charge: `ch_${paymentIntentId}`,
+      metadata,
+    },
+    charge: {
+      id: `ch_${paymentIntentId}`,
+      paid: true,
+      livemode: false,
+      currency: "usd",
+      payment_intent: paymentIntentId,
+      amount_captured: gross,
+      application_fee_amount: platformFee + gross - base,
+      metadata,
+      transfer_data: { destination: "acct_host" },
+    },
+  }
+}
+
 const modules = (
   import.meta as unknown as {
     glob: (g: string) => Record<string, () => Promise<unknown>>
@@ -90,7 +170,10 @@ const modules = (
 ).glob("./**/*.ts")
 
 const finishTests: Array<() => Promise<unknown[]>> = []
-beforeEach(() => vi.useFakeTimers())
+beforeEach(() => {
+  vi.useFakeTimers()
+  providerRefunds.clear()
+})
 afterEach(async () => {
   try {
     for (const finish of finishTests) {
@@ -106,6 +189,7 @@ afterEach(async () => {
 
 function createTest() {
   const t = convexTest(schema, modules)
+  activeTest = t
   finishTests.push(async () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())
@@ -157,33 +241,35 @@ beforeEach(() => {
 })
 
 async function seedUsers(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   options: { hostAccountId?: string | null; driverCustomerId?: string | null } = {}
 ) {
   const hostAccountId = options.hostAccountId === undefined ? "acct_host" : options.hostAccountId
   const driverCustomerId =
     options.driverCustomerId === undefined ? "cus_driver_a" : options.driverCustomerId
   await t.run(async (ctx) => {
-    await ctx.db.insert("users", {
-      externalId: OWNER,
-      name: "Alex Host",
-      ...(hostAccountId ? { stripeAccountId: hostAccountId } : {}),
-    })
-    await ctx.db.insert("users", {
-      externalId: DRIVER_A,
-      name: "Driver A",
-      email: "driver-a@example.com",
-      ...(driverCustomerId ? { stripeCustomerId: driverCustomerId } : {}),
-    })
-    await ctx.db.insert("users", {
-      externalId: DRIVER_B,
-      name: "Driver B",
-    })
+    for (const row of [
+      { externalId: OWNER, name: "Alex Host", stripeAccountId: hostAccountId || undefined },
+      {
+        externalId: DRIVER_A,
+        name: "Driver A",
+        email: "driver-a@example.com",
+        stripeCustomerId: driverCustomerId || undefined,
+      },
+      { externalId: DRIVER_B, name: "Driver B" },
+    ]) {
+      const existing = await ctx.db
+        .query("users")
+        .withIndex("by_external_id", (q) => q.eq("externalId", row.externalId))
+        .unique()
+      if (existing) await ctx.db.patch(existing._id, row)
+      else await ctx.db.insert("users", row)
+    }
   })
 }
 
-async function seedTeam(t: ReturnType<typeof convexTest>) {
-  return await t.run(async (ctx) =>
+async function seedTeam(t: ReturnType<typeof createTest>) {
+  const teamId = await t.run((ctx) =>
     ctx.db.insert("teams", {
       ownerId: OWNER,
       name: "Gridlock Racing",
@@ -192,15 +278,33 @@ async function seedTeam(t: ReturnType<typeof convexTest>) {
       specialties: ["Endurance"],
       availableSeats: 4,
       requirements: [],
-      contactInfo: { phone: "555-0199", email: "team@example.com" },
+      contactInfo: {},
       isActive: true,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     })
   )
+  const owner = await t.run((ctx) =>
+    ctx.db
+      .query("users")
+      .withIndex("by_external_id", (q) => q.eq("externalId", OWNER))
+      .unique()
+  )
+  if (owner?.stripeAccountId)
+    await t.mutation(internal.seatAuthorization.bootstrapSeller, {
+      teamId,
+      sellerId: OWNER,
+      stripeAccountId: owner.stripeAccountId,
+      operatorId: "fixture_operator",
+      evidenceRef: "Synthetic unit fixture ownership",
+      consentRef: "Synthetic unit fixture consent",
+      legalSellerName: "Fixture Seller",
+      verifiedStripeOwnerId: OWNER,
+    })
+  return teamId
 }
 
-async function seedCatalog(t: ReturnType<typeof convexTest>, teamId: Id<"teams">) {
+async function seedCatalog(t: ReturnType<typeof createTest>, teamId: Id<"teams">) {
   const asOwner = t.withIdentity({ subject: OWNER })
   const seriesId = await asOwner.mutation(api.raceSeries.create, {
     name: "World Racing League",
@@ -219,7 +323,7 @@ async function seedCatalog(t: ReturnType<typeof convexTest>, teamId: Id<"teams">
 }
 
 async function seedOffering(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   teamId: Id<"teams">,
   eventId: Id<"raceEvents">,
   options: { spotCount?: number; priceCents?: number; depositCents?: number } = {}
@@ -241,7 +345,7 @@ async function seedOffering(
 }
 
 async function seedApprovedBooking(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   options: { spotCount?: number; priceCents?: number; depositCents?: number } = {}
 ) {
   await seedUsers(t)
@@ -257,7 +361,7 @@ async function seedApprovedBooking(
 }
 
 async function insertActiveFee(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createTest>,
   settings: {
     platformFeePercentage: number
     minimumPlatformFee?: number
@@ -312,6 +416,37 @@ describe("seat checkout", () => {
         .withIdentity({ subject: DRIVER_A })
         .action(api.seatPayments.createDepositCheckoutSession, { bookingId })
     ).rejects.toThrow("revoked")
+    expect(checkoutSessionsCreate).not.toHaveBeenCalled()
+    expect(
+      (await t.run(({ db }) => db.get(bookingId)))?.stripeDepositCheckoutSessionId
+    ).toBeUndefined()
+  })
+
+  it("rechecks seller authorization after customer creation before creating Checkout", async () => {
+    const t = createTest()
+    const { bookingId } = await seedApprovedBooking(t)
+    await t.run(async ({ db }) => {
+      const driver = await db
+        .query("users")
+        .withIndex("by_external_id", (q) => q.eq("externalId", DRIVER_A))
+        .unique()
+      await db.patch(driver!._id, { stripeCustomerId: undefined })
+    })
+    customersCreate.mockImplementationOnce(async () => {
+      await t.run(async ({ db }) => {
+        const host = await db
+          .query("users")
+          .withIndex("by_external_id", (q) => q.eq("externalId", OWNER))
+          .unique()
+        await db.patch(host!._id, { isBanned: true })
+      })
+      return { id: "cus_created" }
+    })
+    await expect(
+      t
+        .withIdentity({ subject: DRIVER_A })
+        .action(api.seatPayments.createDepositCheckoutSession, { bookingId })
+    ).rejects.toThrow("unavailable")
     expect(checkoutSessionsCreate).not.toHaveBeenCalled()
     expect(
       (await t.run(({ db }) => db.get(bookingId)))?.stripeDepositCheckoutSessionId
@@ -718,7 +853,7 @@ describe("seat checkout gating", () => {
     })
     await expect(
       asDriver.action(api.seatPayments.createDepositCheckoutSession, { bookingId })
-    ).rejects.toThrow("hasn't finished setting up payouts")
+    ).rejects.toThrow("Paid-seat recipient changed")
 
     await t.run(async (ctx) => {
       const host = await ctx.db
@@ -998,6 +1133,58 @@ async function withRefundTimers(now: string | undefined, run: () => Promise<void
 }
 
 describe("seat payment races and refunds", () => {
+  it("plans and reconciles full event-cancellation refunds for all owned captured phases", async () => {
+    const t = createTest()
+    const first = await seedApprovedBooking(t, { spotCount: 2 })
+    const second = await t
+      .withIdentity({ subject: DRIVER_B })
+      .mutation(api.seatBookings.request, requestArgs(first.offeringId))
+    await t
+      .withIdentity({ subject: OWNER })
+      .mutation(api.seatBookings.approve, { bookingId: second.bookingId })
+    for (const [bookingId, pi] of [
+      [first.bookingId, "pi_event_a"],
+      [second.bookingId, "pi_event_b"],
+    ] as const)
+      await t.mutation(internal.seatPayments.handleDepositSuccess, {
+        bookingId,
+        stripePaymentIntentId: pi,
+      })
+    await t.mutation(internal.seatPayments.handleBalanceSuccess, {
+      bookingId: first.bookingId,
+      stripePaymentIntentId: "pi_event_a_balance",
+    })
+    const other = await seedApprovedBooking(t)
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    const actor = t.withIdentity({ subject: OWNER })
+    const canceled = await actor.mutation(api.seatRefunds.cancelTeamEvent, {
+      teamId: first.teamId,
+      raceEventId: first.eventId,
+      reason: "Synthetic event cancellation",
+    })
+    expect(canceled.refundRequestedBookingIds).toHaveLength(2)
+    const planned = await t.run(({ db }) => db.get(first.bookingId))
+    expect(planned?.seatDepositRefundEntitlementCents).toBe(grossUpForStripeCardFees(500000))
+    expect(planned?.seatBalanceRefundEntitlementCents).toBe(grossUpForStripeCardFees(1000000))
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect(refundsCreate).toHaveBeenCalledTimes(3)
+    expect((await t.run(({ db }) => db.get(first.bookingId)))?.depositPaymentStatus).toBe(
+      "refunded"
+    )
+    expect((await t.run(({ db }) => db.get(first.bookingId)))?.balancePaymentStatus).toBe(
+      "refunded"
+    )
+    expect((await t.run(({ db }) => db.get(other.bookingId)))?.status).toBe("approved")
+    const again = await actor.mutation(api.seatRefunds.cancelTeamEvent, {
+      teamId: first.teamId,
+      raceEventId: first.eventId,
+      reason: "Replay same cancellation",
+    })
+    expect(again.canceledBookingIds).toEqual([])
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect(refundsCreate).toHaveBeenCalledTimes(3)
+  })
+
   it("refunds the losing driver when the last spot is already secured", async () => {
     const t = createTest()
     const { bookingId: winnerId } = await seedApprovedBooking(t, { spotCount: 1 })
@@ -1099,7 +1286,9 @@ describe("seat payment races and refunds", () => {
         refund_application_fee: true,
       })
     )
-    expect(refundsCreate.mock.calls[0]?.[0]?.amount).toBeUndefined()
+    expect(refundsCreate.mock.calls[0]?.[0]?.amount).toBe(
+      grossUpForStripeCardFees(afterDepositCancel!.depositCents)
+    )
 
     await withRefundTimers("2031-03-13T18:00:00Z", async () => {
       refundsCreate.mockClear()
@@ -1115,7 +1304,7 @@ describe("seat payment races and refunds", () => {
       expect.arrayContaining(["pi_dep_full", "pi_bal_full"])
     )
     for (const call of refundsCreate.mock.calls) {
-      expect(call[0]?.amount).toBeUndefined()
+      expect(call[0]?.amount).toBeGreaterThan(0)
       expect(call[0]?.refund_application_fee).toBe(true)
     }
   })
@@ -1153,7 +1342,7 @@ describe("seat payment races and refunds", () => {
     expect(refunded?.balancePaymentStatus).toBe("refunded")
     expect(refundsCreate).toHaveBeenCalledTimes(2)
     for (const call of refundsCreate.mock.calls) {
-      expect(call[0]?.amount).toBeUndefined()
+      expect(call[0]?.amount).toBeGreaterThan(0)
       expect(call[0]?.refund_application_fee).toBe(true)
       expect(call[0]?.reverse_transfer).toBe(true)
     }
@@ -1188,7 +1377,7 @@ describe("seat payment races and refunds", () => {
 
     const booking = await t.run((ctx) => ctx.db.get(bookingId))
     expect(booking?.status).toBe("cancelled")
-    expect(booking?.depositPaymentStatus).toBe("refunded")
+    expect(booking?.depositPaymentStatus).toBe("paid")
     expect(booking?.depositCents).toBe(500_000)
     // Partial refund is 50% of the grossed-up charge so the application fee
     // (platform fee + processing) comes back at the same percentage.
@@ -1200,6 +1389,7 @@ describe("seat payment races and refunds", () => {
         reverse_transfer: true,
         refund_application_fee: true,
         reason: "requested_by_customer",
+        metadata: expect.objectContaining({ bookingType: "seat_refund", seatBookingId: bookingId }),
       },
       expect.objectContaining({ idempotencyKey: `rf_seat_deposit_${bookingId}` })
     )
@@ -1227,8 +1417,8 @@ describe("seat payment races and refunds", () => {
 
     const booking = await t.run((ctx) => ctx.db.get(bookingId))
     expect(booking?.status).toBe("cancelled")
-    expect(booking?.depositPaymentStatus).toBe("refunded")
-    expect(booking?.balancePaymentStatus).toBe("refunded")
+    expect(booking?.depositPaymentStatus).toBe("paid")
+    expect(booking?.balancePaymentStatus).toBe("paid")
     expect(booking?.depositCents).toBe(500_000)
     expect(booking?.balanceCents).toBe(1_000_000)
     expect(refundsCreate).toHaveBeenCalledTimes(2)
@@ -1239,6 +1429,7 @@ describe("seat payment races and refunds", () => {
         reverse_transfer: true,
         refund_application_fee: true,
         reason: "requested_by_customer",
+        metadata: expect.objectContaining({ bookingType: "seat_refund", seatBookingId: bookingId }),
       },
       expect.objectContaining({ idempotencyKey: `rf_seat_deposit_${bookingId}` })
     )
@@ -1249,6 +1440,7 @@ describe("seat payment races and refunds", () => {
         reverse_transfer: true,
         refund_application_fee: true,
         reason: "requested_by_customer",
+        metadata: expect.objectContaining({ bookingType: "seat_refund", seatBookingId: bookingId }),
       },
       expect.objectContaining({ idempotencyKey: `rf_seat_balance_${bookingId}` })
     )
