@@ -1,11 +1,15 @@
 "use client"
 
 import { useUser } from "@clerk/nextjs"
-import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent } from "@workspace/ui/components/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select"
 import { useQuery } from "convex/react"
-import { ArrowDownUp, Car, DollarSign, Heart, Search, Star } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
@@ -39,7 +43,7 @@ export default function FavoritesPage() {
       return []
     }
     return favoritesData
-      .map((fav: any) => fav?.vehicle?._id as Id<"vehicles"> | undefined)
+      .map((fav) => fav?.vehicle?._id as Id<"vehicles"> | undefined)
       .filter((id: Id<"vehicles"> | undefined): id is Id<"vehicles"> => Boolean(id))
   }, [favoritesData])
 
@@ -54,14 +58,12 @@ export default function FavoritesPage() {
       return []
     }
     return favoritesData
-      .map((fav: any) => {
+      .map((fav) => {
         const vehicle = fav?.vehicle
         if (!vehicle) {
           return null
         }
-        const primaryImage =
-          vehicle.images?.find((img: { isPrimary: boolean }) => img.isPrimary) ||
-          vehicle.images?.[0]
+        const primaryImage = vehicle.images?.find((img) => img.isPrimary) || vehicle.images?.[0]
         const stats = favoriteVehicleStats?.[vehicle._id]
         return {
           id: vehicle._id,
@@ -132,12 +134,9 @@ export default function FavoritesPage() {
   // Loading skeleton
   if (!userLoaded || (isSignedIn && favoritesData === undefined)) {
     return (
-      <div className="container mx-auto px-4 py-12">
-        <div className="mb-8">
-          <div className="mb-2 h-9 w-64 animate-pulse rounded-lg bg-muted" />
-          <div className="h-5 w-48 animate-pulse rounded-md bg-muted" />
-        </div>
-        <div className="mb-6 h-10 w-full animate-pulse rounded-lg bg-muted" />
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <h1 className="mb-6 font-bold text-2xl tracking-tight sm:text-3xl">Favorites</h1>
+        <output className="sr-only">Loading saved vehicles...</output>
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div className="animate-pulse overflow-hidden rounded-xl border bg-card" key={i}>
@@ -160,128 +159,87 @@ export default function FavoritesPage() {
   // Not signed in
   if (!isSignedIn) {
     return (
-      <div className="container mx-auto px-4 py-12">
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center p-16 text-center">
-            <div className="mb-6 inline-flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Heart className="size-8" />
-            </div>
-            <h2 className="mb-2 font-semibold text-2xl tracking-tight">
-              Sign in to view favorites
-            </h2>
-            <p className="mb-8 max-w-sm text-muted-foreground">
-              Create an account or sign in to save your favorite track cars and access them anytime.
-            </p>
-            <Button
-              onClick={() =>
-                router.push(`/sign-in?redirect_url=${encodeURIComponent(pathname || "/")}`)
-              }
-              size="lg"
-            >
-              Sign In
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <h1 className="mb-6 font-bold text-2xl tracking-tight sm:text-3xl">Favorites</h1>
+        <div className="rounded-xl border border-dashed px-5 py-10 text-center sm:py-14">
+          <h2 className="mb-2 font-semibold text-xl">Sign in to view favorites</h2>
+          <p className="mx-auto mb-6 max-w-sm text-muted-foreground text-sm leading-relaxed">
+            Sign in to save vehicles and return to them later.
+          </p>
+          <Button
+            className="min-h-11"
+            onClick={() =>
+              router.push(`/sign-in?redirect_url=${encodeURIComponent(pathname || "/")}`)
+            }
+          >
+            Sign In
+          </Button>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="container mx-auto px-4 py-12">
-      {/* Page Header */}
-      <div className="mb-8">
-        <div className="flex items-center gap-3">
-          <h1 className="font-bold text-3xl tracking-tight">Favorites</h1>
-          {stats && (
-            <Badge className="text-sm" variant="secondary">
-              {stats.count} saved
-            </Badge>
-          )}
+    <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b pb-6">
+        <div>
+          <h1 className="break-words font-bold text-2xl tracking-tight sm:text-3xl">Favorites</h1>
+          <p className="mt-2 text-muted-foreground text-sm">
+            {favorites.length} saved {favorites.length === 1 ? "vehicle" : "vehicles"}
+          </p>
         </div>
-        <p className="mt-1 text-muted-foreground">Your collection of track-ready machines</p>
-      </div>
+        <Button asChild className="min-h-11" variant="outline">
+          <Link href="/vehicles">Browse vehicles</Link>
+        </Button>
+      </header>
 
       {favorites.length === 0 ? (
-        /* Empty State */
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center p-16 text-center">
-            <div className="mb-6 inline-flex size-20 items-center justify-center rounded-full bg-muted">
-              <Heart className="size-10 text-muted-foreground" />
-            </div>
-            <h2 className="mb-2 font-semibold text-2xl tracking-tight">No favorites yet</h2>
-            <p className="mb-8 max-w-sm text-muted-foreground">
-              Browse our collection of high-performance track cars and tap the heart icon to save
-              the ones you love.
-            </p>
-            <Link href="/vehicles">
-              <Button className="gap-2" size="lg">
-                <Search className="size-4" />
-                Browse Vehicles
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <div className="rounded-xl border border-dashed px-5 py-10 text-center sm:py-14">
+          <h2 className="mb-2 font-semibold text-xl">No favorites yet</h2>
+          <p className="mx-auto max-w-sm text-muted-foreground text-sm leading-relaxed">
+            Use the heart on a vehicle to save it here for later.
+          </p>
+        </div>
       ) : (
         <>
-          {/* Stats Bar */}
-          {stats && (
-            <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg border bg-card px-5 py-3 text-sm">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Car className="size-4" />
-                <span>
-                  <span className="font-medium text-foreground">{stats.count}</span> vehicle
-                  {stats.count !== 1 ? "s" : ""}
-                </span>
-              </div>
-              <span className="text-border">|</span>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <DollarSign className="size-4" />
-                <span>
-                  <span className="font-medium text-foreground">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            {stats && (
+              <dl className="flex min-w-0 flex-wrap gap-x-8 gap-y-3 text-sm">
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground text-xs">Daily price range</dt>
+                  <dd className="mt-1 font-medium">
                     {formatRentalUsd(stats.minPrice)}
-                  </span>
-                  {stats.minPrice !== stats.maxPrice && (
-                    <>
-                      {" - "}
-                      <span className="font-medium text-foreground">
-                        {formatRentalUsd(stats.maxPrice)}
-                      </span>
-                    </>
-                  )}
-                  /day
-                </span>
-              </div>
-              {stats.avgRating > 0 && (
-                <>
-                  <span className="text-border">|</span>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Star className="size-4 fill-amber-400 text-amber-400" />
-                    <span>
-                      <span className="font-medium text-foreground">
-                        {stats.avgRating.toFixed(1)}
-                      </span>{" "}
-                      avg rating
-                    </span>
+                    {stats.minPrice !== stats.maxPrice && ` – ${formatRentalUsd(stats.maxPrice)}`}
+                  </dd>
+                </div>
+                {stats.avgRating > 0 && (
+                  <div>
+                    <dt className="text-muted-foreground text-xs">Average rating</dt>
+                    <dd className="mt-1 font-medium">{stats.avgRating.toFixed(1)}</dd>
                   </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Sort Controls */}
-          <div className="mb-6 flex items-center gap-2">
-            <ArrowDownUp className="size-4 text-muted-foreground" />
-            <div className="flex flex-wrap gap-2">
-              {sortOptions.map((option) => (
-                <Button
-                  key={option.value}
-                  onClick={() => setSortBy(option.value)}
-                  size="sm"
-                  variant={sortBy === option.value ? "default" : "outline"}
+                )}
+              </dl>
+            )}
+            <div className="w-full min-w-0 sm:w-auto">
+              <label className="mb-2 block text-muted-foreground text-xs" htmlFor="favorites-sort">
+                Sort by
+              </label>
+              <Select onValueChange={(value: SortOption) => setSortBy(value)} value={sortBy}>
+                <SelectTrigger
+                  aria-label="Sort saved vehicles"
+                  className="h-11 w-full sm:w-48"
+                  id="favorites-sort"
                 >
-                  {option.label}
-                </Button>
-              ))}
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sortOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -289,6 +247,7 @@ export default function FavoritesPage() {
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             {sortedFavorites.map((vehicle) => (
               <VehicleCard
+                appearance="rental"
                 horsepower={vehicle.horsepower}
                 id={vehicle.id}
                 image={vehicle.image}

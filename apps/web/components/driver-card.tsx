@@ -56,10 +56,13 @@ export function DriverCard({
       : "")
 
   return (
-    <Link className="flex h-full min-w-0" href={`/motorsports/drivers/${id}`}>
+    <Link
+      className="flex h-full min-w-0 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
+      href={`/motorsports/drivers/${id}`}
+    >
       <Card
         className={cn(
-          "group relative flex h-full w-full cursor-pointer flex-col overflow-hidden border border-border bg-card transition-all duration-300 hover:border-foreground/15 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.22)]",
+          "group relative flex h-full w-full cursor-pointer flex-col overflow-hidden border border-border bg-card transition-colors hover:border-primary/40",
           className
         )}
         {...props}
@@ -67,7 +70,7 @@ export function DriverCard({
         <CardContent className="flex min-w-0 flex-1 flex-col p-5">
           <div className="flex flex-1 flex-col">
             <div className="flex items-start gap-4">
-              <div className="relative size-16 shrink-0 overflow-hidden rounded-full ring-2 ring-border sm:size-28">
+              <div className="relative size-20 shrink-0 overflow-hidden rounded-full ring-2 ring-border sm:size-24">
                 {avatarUrl && avatarUrl.trim() !== "" ? (
                   <Image alt={name} className="object-cover" fill src={avatarUrl} />
                 ) : (
@@ -77,7 +80,7 @@ export function DriverCard({
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="truncate font-semibold text-lg tracking-tight transition-colors group-hover:text-primary">
+                <h3 className="break-words font-semibold text-lg tracking-tight transition-colors group-hover:text-primary">
                   {name}
                 </h3>
                 <div className="mt-1 flex items-center gap-1.5 text-muted-foreground text-sm">

@@ -33,7 +33,7 @@ export default function HostVehiclesListPage() {
   // Show loading state
   if (vehicles === undefined) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -87,7 +87,7 @@ export default function HostVehiclesListPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
         <Link href="/host/dashboard">
           <Button className="mb-4 -ml-2 text-muted-foreground" size="sm" variant="ghost">
@@ -97,7 +97,7 @@ export default function HostVehiclesListPage() {
         </Link>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-bold text-3xl tracking-tight">Your vehicles</h1>
+            <h1 className="break-words font-bold text-3xl tracking-tight">Your vehicles</h1>
             <p className="mt-1.5 text-muted-foreground">
               Manage all your listed vehicles in one place
             </p>

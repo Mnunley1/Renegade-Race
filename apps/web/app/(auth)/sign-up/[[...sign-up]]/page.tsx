@@ -162,7 +162,9 @@ function SignUpPageContent() {
   return (
     <div className="space-y-3 sm:space-y-4">
       <div className="text-center">
-        <h1 className="mb-1 font-bold text-2xl sm:mb-2 sm:text-3xl">Create your account</h1>
+        <h1 className="mb-1 break-words font-bold text-2xl sm:mb-2 sm:text-3xl">
+          Create your account
+        </h1>
         <p className="text-muted-foreground text-xs sm:text-sm">
           Join Renegade and start renting high-performance track cars
         </p>
@@ -177,7 +179,7 @@ function SignUpPageContent() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 gap-3 sm:gap-4 min-[360px]:grid-cols-2">
               <div className="space-y-1.5 sm:space-y-2">
                 <Label className="text-sm" htmlFor="firstName">
                   First Name

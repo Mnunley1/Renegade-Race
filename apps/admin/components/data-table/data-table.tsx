@@ -97,17 +97,22 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {toolbar}
       {selectedIds.size > 0 && bulkActions && (
-        <div className="flex items-center gap-2 rounded-md border bg-muted/50 p-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/50 p-3">
           <span className="font-medium text-sm">{selectedIds.size} selected</span>
-          <div className="flex items-center gap-2">{bulkActions}</div>
+          <div className="flex flex-wrap items-center gap-2">{bulkActions}</div>
         </div>
       )}
-      <div className="rounded-md border">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+      <div className="min-w-0 rounded-lg border bg-card">
+        <section
+          aria-label="Data table, scroll horizontally for more columns"
+          className="overflow-x-auto overscroll-x-contain rounded-lg focus-visible:outline-ring"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: this overflow region must be scrollable from the keyboard.
+          tabIndex={0}
+        >
+          <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b bg-muted/50">
                 {onSelectionChange && (
@@ -117,7 +122,7 @@ export function DataTable<T>({
                 )}
                 {visibleColumns.map((col) => (
                   <th
-                    className={`p-3 text-left font-medium text-muted-foreground ${col.className ?? ""} ${
+                    className={`whitespace-nowrap p-3 text-left font-medium text-muted-foreground ${col.className ?? ""} ${
                       col.sortable ? "cursor-pointer select-none hover:text-foreground" : ""
                     }`}
                     key={col.key}
@@ -193,7 +198,7 @@ export function DataTable<T>({
               )}
             </tbody>
           </table>
-        </div>
+        </section>
       </div>
       {pagination}
     </div>

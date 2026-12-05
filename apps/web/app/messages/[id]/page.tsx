@@ -4,7 +4,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardHeader } from "@workspace/ui/components/card"
 import { cn } from "@workspace/ui/lib/utils"
 import { useMutation, useQuery } from "convex/react"
-import { AlertCircle, ArrowDown, ArrowLeft, Clock, MessageSquare, RefreshCw } from "lucide-react"
+import { AlertCircle, ArrowDown, Clock, MessageSquare, RefreshCw } from "lucide-react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -28,7 +28,6 @@ function ChatPageContent({ user }: { user: { id: string } }) {
   const conversationId = params.id as string | undefined
 
   const [newMessage, setNewMessage] = useState("")
-  const [_hoveredMessage, _setHoveredMessage] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const messageInputRef = useRef<HTMLTextAreaElement>(null)
@@ -262,8 +261,8 @@ function ChatPageContent({ user }: { user: { id: string } }) {
 
   if (!(conversationId || pendingConversation)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Card className="w-full max-w-md">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-background p-4">
+        <Card className="my-auto w-full max-w-md">
           <CardContent className="p-6">
             <div className="text-center">
               <MessageSquare className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
@@ -290,8 +289,8 @@ function ChatPageContent({ user }: { user: { id: string } }) {
 
   if (!pendingConversation && (conversation === undefined || messages === undefined)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Card className="w-full max-w-md">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-background p-4">
+        <Card className="my-auto w-full max-w-md">
           <CardContent className="p-6">
             <div className="text-center">
               <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-[#EF1C25] border-b-2" />
@@ -305,8 +304,8 @@ function ChatPageContent({ user }: { user: { id: string } }) {
 
   if (!(pendingConversation || conversation)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Card className="w-full max-w-md">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-background p-4">
+        <Card className="my-auto w-full max-w-md">
           <CardContent className="p-6">
             <div className="text-center">
               <MessageSquare className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
@@ -603,27 +602,11 @@ function ChatPageContent({ user }: { user: { id: string } }) {
   }
 
   return (
-    <div className="bg-background py-6">
-      <div className="mx-auto max-w-4xl px-6">
-        {/* Breadcrumb navigation — outside the card */}
-        <nav className="mb-3 flex items-center gap-1.5 text-sm">
-          <button
-            className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
-            onClick={() => router.push("/messages")}
-            type="button"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Messages
-          </button>
-          <span className="text-muted-foreground/50">/</span>
-          <span className="truncate text-foreground">
-            {(pendingConversation ? recipientUser : otherUser)?.name || "Conversation"}
-          </span>
-        </nav>
-
-        <Card className="flex h-[calc(100dvh-14rem)] max-h-[800px] min-h-96 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col sm:px-6 sm:py-4">
+        <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden rounded-none border-x-0 border-y-0 py-0 shadow-none sm:rounded-xl sm:border">
           {/* Header */}
-          <CardHeader className="border-b py-3">
+          <CardHeader className="shrink-0 border-b p-3 sm:p-4">
             <ChatHeader
               bookingHref={bookingHref}
               coachProfile={pendingConversation ? null : conversation?.coachProfile}
@@ -641,9 +624,11 @@ function ChatPageContent({ user }: { user: { id: string } }) {
 
           {/* Messages */}
           <CardContent
-            className="relative min-h-0 min-w-0 flex-1 overflow-y-auto p-4"
+            aria-label="Conversation messages"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/20 p-3 sm:p-6"
             onScroll={handleScroll}
             ref={messagesContainerRef}
+            tabIndex={0}
           >
             <MessageList
               canEditMessage={canEditMessage}
@@ -653,7 +638,6 @@ function ChatPageContent({ user }: { user: { id: string } }) {
               isEditingMessage={isEditingMessage}
               isPending={!!pendingConversation}
               messages={messages as MessageData[] | undefined}
-              messagesEndRef={messagesEndRef}
               onCancelEdit={handleCancelEdit}
               onCopy={handleCopyMessage}
               onDelete={handleDeleteMessage}
@@ -667,18 +651,18 @@ function ChatPageContent({ user }: { user: { id: string } }) {
 
             {/* Optimistic messages */}
             {!pendingConversation && optimisticMessages.length > 0 && (
-              <div className="space-y-4">
+              <div className="mt-3 space-y-3">
                 {optimisticMessages.map((msg) => (
                   <div className="group flex items-start justify-end gap-2" key={msg._id}>
-                    <div className="relative min-w-0 max-w-full sm:max-w-xs lg:max-w-md">
+                    <div className="relative min-w-0 max-w-[85%] break-words sm:max-w-lg">
                       <div
                         className={cn(
-                          "rounded-lg bg-[#EF1C25] p-3 text-white",
+                          "rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-primary-foreground",
                           msg.status === "sending" && "opacity-70",
                           msg.status === "failed" && "opacity-80 ring-2 ring-destructive"
                         )}
                       >
-                        <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+                        <p className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
                           {msg.content}
                         </p>
                       </div>
@@ -695,7 +679,7 @@ function ChatPageContent({ user }: { user: { id: string } }) {
                             Failed
                             <button
                               aria-label="Retry sending message"
-                              className="ml-1 inline-flex items-center gap-0.5 text-destructive underline underline-offset-2 hover:text-destructive/80"
+                              className="ml-1 inline-flex min-h-11 items-center gap-0.5 text-destructive underline underline-offset-2 hover:text-destructive/80"
                               onClick={() => handleRetryMessage(msg)}
                               type="button"
                             >
@@ -704,7 +688,7 @@ function ChatPageContent({ user }: { user: { id: string } }) {
                             </button>
                             <button
                               aria-label="Dismiss failed message"
-                              className="ml-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                              className="ml-1 min-h-11 text-muted-foreground underline underline-offset-2 hover:text-foreground"
                               onClick={() => handleDismissFailedMessage(msg._id)}
                               type="button"
                             >
@@ -719,6 +703,8 @@ function ChatPageContent({ user }: { user: { id: string } }) {
               </div>
             )}
 
+            <div ref={messagesEndRef} />
+
             {/* Screen reader announcement for new messages */}
             <div aria-live="polite" className="sr-only">
               {messages && messages.length > 0 && messages.at(-1)?.senderId !== user.id
@@ -731,7 +717,7 @@ function ChatPageContent({ user }: { user: { id: string } }) {
               <div className="sticky bottom-2 flex justify-center">
                 <button
                   aria-label="Scroll to new messages"
-                  className="flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 font-medium text-background text-sm shadow-lg transition-transform hover:scale-105"
+                  className="flex min-h-11 items-center gap-1.5 rounded-full bg-foreground px-4 py-2 font-medium text-background text-sm shadow-lg"
                   onClick={scrollToBottom}
                   type="button"
                 >
@@ -794,14 +780,17 @@ export default function ChatPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
+        <div className="flex min-h-0 flex-1 items-center justify-center p-4">
           <div className="text-center">
             <p className="text-muted-foreground">Loading conversation...</p>
           </div>
         </div>
       }
     >
-      <AccountAuthBoundary loadingLabel="Loading conversation...">
+      <AccountAuthBoundary
+        className="min-h-0 flex-1 overflow-y-auto p-4"
+        loadingLabel="Loading conversation..."
+      >
         {(user) => <ChatPageContent user={user} />}
       </AccountAuthBoundary>
     </Suspense>

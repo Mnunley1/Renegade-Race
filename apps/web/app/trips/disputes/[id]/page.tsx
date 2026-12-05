@@ -80,7 +80,7 @@ export default function DisputeDetailPage() {
 
   if (!dispute) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
@@ -95,7 +95,7 @@ export default function DisputeDetailPage() {
 
   if (!(vehicle && reservation)) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="p-12 text-center">
             <p className="text-muted-foreground">Dispute not found</p>
@@ -110,7 +110,7 @@ export default function DisputeDetailPage() {
   const isUserInvolved = user?.id === dispute.renterId || user?.id === dispute.ownerId
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
         <Link href="/trips/disputes">
           <Button className="mb-6" variant="outline">
@@ -123,7 +123,7 @@ export default function DisputeDetailPage() {
       <div className="mb-8">
         <div className="mb-2 flex items-center gap-2">
           <AlertTriangle className="size-6 text-yellow-500" />
-          <h1 className="font-bold text-3xl">Dispute Details</h1>
+          <h1 className="break-words font-bold text-3xl">Dispute Details</h1>
         </div>
         <p className="text-muted-foreground">{vehicleName}</p>
       </div>

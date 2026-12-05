@@ -75,9 +75,9 @@ export default function ContactPage() {
   ]
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-12 text-center">
-        <h1 className="mb-4 font-bold text-4xl md:text-5xl">Contact Us</h1>
+        <h1 className="mb-4 break-words font-bold text-3xl sm:text-4xl md:text-5xl">Contact Us</h1>
         <p className="mx-auto max-w-2xl text-muted-foreground text-xl">
           Have a question or need assistance? We're here to help.
         </p>

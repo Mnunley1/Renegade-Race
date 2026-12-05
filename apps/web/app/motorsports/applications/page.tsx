@@ -44,7 +44,7 @@ export default function ApplicationsPage() {
 
   if (!user) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-12">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <p className="text-center text-muted-foreground">
           Please sign in to view your applications
         </p>
@@ -54,8 +54,8 @@ export default function ApplicationsPage() {
 
   if (applications === undefined) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-12">
-        <h1 className="mb-6 font-bold text-3xl">My Applications</h1>
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+        <h1 className="mb-6 break-words font-bold text-3xl">My Applications</h1>
         <div className="space-y-4">
           {[...new Array(3)].map((_, i) => (
             <div className="h-24 animate-pulse rounded-lg bg-muted" key={i} />
@@ -71,7 +71,7 @@ export default function ApplicationsPage() {
       : applications.filter((app: any) => app.status === activeFilter)
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <Link href="/motorsports">
         <Button className="mb-6" variant="outline">
           <ArrowLeft className="mr-2 size-4" />
@@ -79,7 +79,7 @@ export default function ApplicationsPage() {
         </Button>
       </Link>
 
-      <h1 className="mb-2 font-bold text-3xl">My Applications</h1>
+      <h1 className="mb-2 break-words font-bold text-3xl">My Applications</h1>
       <p className="mb-6 text-muted-foreground">Track your team applications and their status</p>
 
       <div className="mb-6 flex flex-wrap gap-2">

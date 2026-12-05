@@ -16,12 +16,12 @@ interface DateRangeFilterProps {
 
 export function DateRangeFilter({ dateRange, onDateRangeChange, className }: DateRangeFilterProps) {
   return (
-    <div className={cn("flex items-center gap-2", className)}>
+    <div className={cn("flex w-full min-w-0 items-center gap-2 sm:w-auto", className)}>
       <Popover>
         <PopoverTrigger asChild>
           <Button
             className={cn(
-              "w-[280px] justify-start text-left font-normal",
+              "h-auto min-h-11 w-full min-w-0 flex-1 shrink justify-start whitespace-normal text-left font-normal sm:w-[280px]",
               !dateRange && "text-muted-foreground"
             )}
             variant="outline"
@@ -40,8 +40,12 @@ export function DateRangeFilter({ dateRange, onDateRangeChange, className }: Dat
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0">
+        <PopoverContent
+          align="start"
+          className="max-h-[var(--radix-popover-content-available-height)] w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
+        >
           <Calendar
+            className="p-2 [--cell-size:clamp(2rem,calc((100vw-4rem)/7),2.5rem)]"
             defaultMonth={dateRange?.from}
             initialFocus
             mode="range"
@@ -52,7 +56,13 @@ export function DateRangeFilter({ dateRange, onDateRangeChange, className }: Dat
         </PopoverContent>
       </Popover>
       {dateRange && (dateRange.from || dateRange.to) && (
-        <Button onClick={() => onDateRangeChange(undefined)} size="sm" variant="ghost">
+        <Button
+          aria-label="Clear date range"
+          className="size-11 shrink-0"
+          onClick={() => onDateRangeChange(undefined)}
+          size="sm"
+          variant="ghost"
+        >
           <X className="size-4" />
         </Button>
       )}

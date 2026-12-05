@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import VehiclesPage from "@/app/vehicles/page"
@@ -8,6 +9,9 @@ import {
   priceFilterDollars,
   readPriceFilter,
 } from "@/app/vehicles/price-filter"
+
+const showMatchingListings = /Show .* matching listings/
+const filterDialogName = /Search and filters/
 
 const navigation = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }))
 const inventory = [1022, 1023, 1024, 49999, 50000, 50001].map((dailyRate) => ({
@@ -186,4 +190,112 @@ describe("price URL conventions", () => {
   it("invalid new URLs do not fall back to unrelated legacy bounds", () => {
     expect(readPriceFilter(new URLSearchParams("priceUsd=oops&price=1023-1023"))).toBe("any")
   })
+})
+
+describe("responsive vehicle filter interactions", () => {
+  it("lets keyboard users toggle quick filters and exposes their selected state", async () => {
+    const user = userEvent.setup()
+    render(<VehiclesPage />)
+    await user.click(screen.getByRole("button", { name: filterDialogName }))
+    const dialog = screen.getByRole("dialog", { name: filterDialogName })
+    const manual = within(dialog).getByRole("button", { name: "Manual" })
+    expect(manual).toHaveAttribute("aria-pressed", "false")
+    manual.focus()
+    await user.keyboard(" ")
+    expect(manual).toHaveAttribute("aria-pressed", "true")
+    expect(navigation.replace.mock.lastCall?.[0]).toContain("transmission=Manual")
+    await user.keyboard(" ")
+    expect(manual).toHaveAttribute("aria-pressed", "false")
+    expect(navigation.replace.mock.lastCall?.[0]).not.toContain("transmission")
+  })
+
+  it("keeps filter changes when closing the drawer, clears them, and restores trigger focus", async () => {
+    const user = userEvent.setup()
+    render(<VehiclesPage />)
+    const trigger = screen.getByRole("button", { name: filterDialogName })
+    await user.click(trigger)
+    let dialog = screen.getByRole("dialog", { name: filterDialogName })
+    expect(within(dialog).getByRole("button", { name: "Clear all" })).toBeDisabled()
+    await user.click(within(dialog).getByRole("button", { name: "Performance" }))
+    await user.click(
+      within(within(dialog).getByRole("region", { name: "Performance" })).getByRole("button", {
+        name: "Manual",
+      })
+    )
+    expect(navigation.replace.mock.lastCall?.[0]).toContain("transmission=Manual")
+    await user.click(within(dialog).getByRole("button", { name: showMatchingListings }))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Manual" })).toHaveAttribute("aria-pressed", "true")
+    await user.click(trigger)
+    dialog = screen.getByRole("dialog", { name: filterDialogName })
+    await user.click(within(dialog).getByRole("button", { name: "Clear all" }))
+    expect(navigation.replace.mock.lastCall?.[0]).not.toContain("transmission")
+    await user.keyboard("{Escape}")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+})
+
+it("preserves the drawer search across close/reopen and clears it with the other filters", async () => {
+  const user = userEvent.setup()
+  render(<VehiclesPage />)
+  const trigger = screen.getByRole("button", { name: filterDialogName })
+  await user.click(trigger)
+  let dialog = screen.getByRole("dialog", { name: filterDialogName })
+  await user.type(within(dialog).getByRole("textbox", { name: "Search vehicles" }), "Test")
+  await waitFor(() => expect(navigation.replace.mock.lastCall?.[0]).toContain("q=Test"))
+  await user.click(within(dialog).getByRole("button", { name: "$500/day or less" }))
+  expect(navigation.replace.mock.lastCall?.[0]).toContain("priceUsd=0.00-500.00")
+  await user.click(within(dialog).getByRole("button", { name: showMatchingListings }))
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  await user.click(trigger)
+  dialog = screen.getByRole("dialog", { name: filterDialogName })
+  expect(within(dialog).getByRole("textbox", { name: "Search vehicles" })).toHaveValue("Test")
+  expect(within(dialog).getByRole("button", { name: "$500/day or less" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  await user.click(within(dialog).getByRole("button", { name: "Clear all" }))
+  await waitFor(() => expect(navigation.replace.mock.lastCall?.[0]).not.toContain("q="))
+  expect(within(dialog).getByRole("textbox", { name: "Search vehicles" })).toHaveValue("")
+  expect(within(dialog).getByRole("button", { name: "$500/day or less" })).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  )
+})
+
+it("closes the nested date picker when dismissing the search drawer", async () => {
+  const user = userEvent.setup()
+  render(<VehiclesPage />)
+  const trigger = screen.getByRole("button", { name: filterDialogName })
+  await user.click(trigger)
+  const dialog = screen.getByRole("dialog", { name: filterDialogName })
+  await user.click(within(dialog).getByRole("button", { name: "Any dates" }))
+  expect(screen.getAllByRole("grid").length).toBeGreaterThan(0)
+  await user.click(within(dialog).getByRole("button", { name: "Close" }))
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  await user.click(trigger)
+  expect(
+    within(screen.getByRole("dialog", { name: filterDialogName })).getByRole("button", {
+      name: "Any dates",
+    })
+  ).toHaveAttribute("aria-expanded", "false")
+})
+
+it("closes the compact filter drawer when resizing to the desktop sidebar", async () => {
+  const originalWidth = window.innerWidth
+  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 1024 })
+  try {
+    const user = userEvent.setup()
+    render(<VehiclesPage />)
+    const trigger = screen.getByRole("button", { name: filterDialogName })
+    await user.click(trigger)
+    expect(screen.getByRole("dialog", { name: filterDialogName })).toBeInTheDocument()
+    window.innerWidth = 1440
+    fireEvent(window, new Event("resize"))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
+  } finally {
+    window.innerWidth = originalWidth
+  }
 })

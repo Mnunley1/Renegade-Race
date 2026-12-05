@@ -373,7 +373,7 @@ function CheckoutPageContent() {
   // Show loading state
   if (vehicle === undefined && vehicleId) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <div className="mb-4 flex justify-center">
@@ -389,7 +389,7 @@ function CheckoutPageContent() {
   // Show error if no vehicle
   if (!vehicle) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <h2 className="mb-2 font-bold text-2xl">Vehicle Not Found</h2>
@@ -424,11 +424,11 @@ function CheckoutPageContent() {
     rangeAvailability?.isAvailable === true
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8">
-      <h1 className="mb-8 font-bold text-4xl">Request a Rental</h1>
+    <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <h1 className="mb-8 break-words font-bold text-3xl sm:text-4xl">Request a Rental</h1>
 
-      <div className="grid gap-8 lg:grid-cols-5">
-        <div className="space-y-6 lg:col-span-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-5 lg:gap-8">
+        <div className="min-w-0 space-y-6 lg:col-span-3">
           <Card>
             <CardHeader>
               <CardTitle>Reservation Details</CardTitle>
@@ -437,7 +437,7 @@ function CheckoutPageContent() {
               {vehicle && (
                 <div className="flex gap-4">
                   {primaryImage && primaryImage.trim() !== "" ? (
-                    <div className="relative h-24 w-40 shrink-0 overflow-hidden rounded-lg">
+                    <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-lg sm:h-24 sm:w-40">
                       <Image
                         alt={formatVehicleTitle(vehicle)}
                         className="object-cover"
@@ -447,7 +447,7 @@ function CheckoutPageContent() {
                       />
                     </div>
                   ) : null}
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <h3 className="font-semibold text-lg">{formatVehicleTitle(vehicle)}</h3>
                     <p className="text-muted-foreground text-sm">
                       {formatRentalUsd(vehicle.dailyRate)}/day
@@ -640,23 +640,25 @@ function CheckoutPageContent() {
                                 >
                                   {isSelected && <Check className="size-3" />}
                                 </div>
-                                <div className="flex-1">
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                      <h4 className="font-semibold">{addOn.name}</h4>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                      <h4 className="min-w-0 break-words font-semibold">
+                                        {addOn.name}
+                                      </h4>
                                       {addOn.isRequired && (
                                         <span className="rounded bg-primary/10 px-2 py-0.5 font-medium text-primary text-xs">
                                           Required
                                         </span>
                                       )}
                                     </div>
-                                    <span className="font-semibold">
+                                    <span className="shrink-0 font-semibold tabular-nums">
                                       +{formatRentalUsd(addOn.price)}
                                       {addOn.priceType === "daily" ? "/day" : ""}
                                     </span>
                                   </div>
                                   {addOn.description && (
-                                    <p className="mt-1 text-muted-foreground text-sm">
+                                    <p className="mt-1 break-words text-muted-foreground text-sm">
                                       {addOn.description}
                                     </p>
                                   )}
@@ -692,8 +694,8 @@ function CheckoutPageContent() {
           </Card>
         </div>
 
-        <div className="lg:col-span-2">
-          <Card className="sticky top-20">
+        <div className="min-w-0 lg:col-span-2">
+          <Card className="lg:sticky lg:top-24">
             <CardHeader>
               <CardTitle>Request Summary</CardTitle>
             </CardHeader>
@@ -798,7 +800,7 @@ export default function CheckoutPage() {
   return (
     <Suspense
       fallback={
-        <div className="container mx-auto max-w-4xl px-4 py-8">
+        <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
           <div className="flex min-h-[60vh] items-center justify-center">
             <div className="text-center">
               <div className="mb-4 flex justify-center">

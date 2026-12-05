@@ -128,7 +128,7 @@ export default function DisputeDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <Link href="/disputes">
             <Button className="mb-4" variant="ghost">
@@ -136,7 +136,7 @@ export default function DisputeDetailPage() {
               Back to Disputes
             </Button>
           </Link>
-          <h1 className="font-bold text-3xl">Dispute Details</h1>
+          <h1 className="font-bold text-2xl tracking-tight sm:text-3xl">Dispute Details</h1>
           <p className="mt-2 text-muted-foreground">Dispute ID: {dispute._id}</p>
         </div>
         {getStatusBadge(dispute.status)}

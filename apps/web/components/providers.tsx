@@ -7,8 +7,7 @@ import { ConvexProviderWithClerk } from "convex/react-clerk"
 import { ThemeProvider as NextThemesProvider } from "next-themes"
 import type * as React from "react"
 import { useCallback, useEffect } from "react"
-import { useCookieConsent } from "@/hooks/useCookieConsent"
-import { loadSentry } from "@/lib/sentry-loader"
+import { startSentryConsentSync } from "@/lib/sentry-loader"
 import { CookieConsentBanner } from "./cookie-consent-banner"
 import { ErrorBoundary } from "./error-boundary"
 
@@ -36,15 +35,9 @@ function useBackendAuth() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const { hasConsented, isLoading } = useCookieConsent()
   const { userId, sessionId, orgId, orgRole } = useAuth()
 
-  // Load Sentry conditionally based on consent
-  useEffect(() => {
-    if (!isLoading && hasConsented) {
-      loadSentry()
-    }
-  }, [hasConsented, isLoading])
+  useEffect(() => startSentryConsentSync(), [])
 
   return (
     <ErrorBoundary>

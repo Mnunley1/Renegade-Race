@@ -12,6 +12,7 @@ import type { DateRange } from "react-day-picker"
 import type { FilterActions, FilterState, TrackItem } from "./types"
 
 type SearchHeroProps = {
+  embedded?: boolean
   filters: FilterState
   actions: FilterActions
   tracks: TrackItem[]
@@ -71,6 +72,7 @@ const QUICK_CHIPS: QuickChip[] = [
 ]
 
 export function SearchHero({
+  embedded = false,
   filters,
   actions,
   tracks: _tracks,
@@ -113,16 +115,26 @@ export function SearchHero({
   const datesLabel = getDatesLabel()
 
   return (
-    <div className="border-border border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:sticky lg:top-20 lg:z-40">
-      <div className="container mx-auto px-4 py-3 sm:px-6 sm:py-4">
+    <div className={cn("bg-background", !embedded && "border-border border-b")}>
+      <div className={embedded ? "min-w-0" : "container mx-auto px-4 py-3 sm:px-6 sm:py-4"}>
         {/* Search bar */}
-        <div className="flex flex-col gap-2 rounded-2xl border bg-card p-2 shadow-sm lg:flex-row lg:items-center lg:rounded-full lg:p-1.5">
+        <div
+          className={cn(
+            "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-xl border bg-card p-1.5 min-[375px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]",
+            !embedded && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          )}
+        >
           {/* Keyword */}
-          <div className="flex flex-1 items-center gap-2 px-3 py-1.5">
+          <div
+            className={cn(
+              "col-span-2 flex min-w-0 items-center gap-2 border-b px-2 py-1 min-[375px]:col-span-3",
+              !embedded && "lg:col-span-1 lg:border-0"
+            )}
+          >
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <Input
               aria-label="Search vehicles"
-              className="h-8 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
+              className="h-11 min-w-0 border-0 bg-transparent p-0 text-base shadow-none focus-visible:ring-2 lg:text-sm"
               onChange={(e) => actions.setSearchQuery(e.target.value)}
               placeholder="Search make, model, or track…"
               value={filters.searchQuery}
@@ -130,7 +142,7 @@ export function SearchHero({
             {filters.searchQuery && (
               <button
                 aria-label="Clear search"
-                className="flex min-h-8 min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+                className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-ring"
                 onClick={() => actions.setSearchQuery("")}
                 type="button"
               >
@@ -139,19 +151,17 @@ export function SearchHero({
             )}
           </div>
 
-          <div className="hidden h-8 w-px bg-border lg:block" />
-
           {/* Location */}
-          <div className="flex flex-1 items-center gap-2 px-3 py-1.5">
-            <MapPin className="size-4 shrink-0 text-muted-foreground" />
+          <div className="col-span-2 flex min-w-0 items-center gap-1 px-2 py-1 lg:border-l lg:px-3 min-[375px]:col-span-1">
+            <MapPin className="hidden size-4 shrink-0 text-muted-foreground sm:block" />
             {hasLocation ? (
-              <div className="flex flex-1 items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center justify-between">
                 <span className="truncate text-sm">
                   {filters.locationLabel || "Current location"}
                 </span>
                 <button
                   aria-label="Clear location"
-                  className="flex min-h-8 min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-ring"
                   onClick={() => actions.clearLocationFilter()}
                   type="button"
                 >
@@ -162,7 +172,7 @@ export function SearchHero({
               <>
                 <Input
                   aria-label="Location ZIP code"
-                  className="h-8 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
+                  className="h-11 min-w-0 border-0 bg-transparent p-0 text-base shadow-none focus-visible:ring-2 lg:text-sm"
                   inputMode="numeric"
                   onChange={(e) => setZipInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -173,7 +183,7 @@ export function SearchHero({
                 />
                 <button
                   aria-label="Use current location"
-                  className="flex min-h-8 min-w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-ring"
                   onClick={getCurrentLocation}
                   type="button"
                 >
@@ -187,13 +197,11 @@ export function SearchHero({
             )}
           </div>
 
-          <div className="hidden h-8 w-px bg-border lg:block" />
-
           {/* Dates */}
           <Popover onOpenChange={setDatePickerOpen} open={datePickerOpen}>
             <PopoverTrigger asChild>
               <button
-                className="flex flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-muted/50 lg:rounded-full"
+                className="flex h-11 min-w-0 items-center gap-2 rounded-md border-l px-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-ring lg:px-3"
                 type="button"
               >
                 <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
@@ -204,9 +212,14 @@ export function SearchHero({
                 </span>
               </button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-auto p-0" sideOffset={8}>
+            <PopoverContent
+              align="end"
+              className="max-h-[var(--radix-popover-content-available-height)] w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
+              sideOffset={8}
+            >
               <div className="p-3">
                 <CalendarComponent
+                  className="p-2 [--cell-size:clamp(2rem,calc((100vw-5rem)/7),2.5rem)]"
                   disabled={(date) => {
                     const today = new Date()
                     today.setHours(0, 0, 0, 0)
@@ -240,7 +253,8 @@ export function SearchHero({
 
           {/* Search button */}
           <Button
-            className="h-11 shrink-0 gap-2 lg:h-10 lg:rounded-full"
+            aria-label="Search"
+            className="size-11 shrink-0 gap-2 p-0 sm:w-auto sm:px-4"
             onClick={submitLocation}
             size="lg"
           >
@@ -249,31 +263,33 @@ export function SearchHero({
             ) : (
               <Search className="size-4" />
             )}
-            <span className="lg:sr-only xl:not-sr-only">Search</span>
+            <span className="sr-only sm:not-sr-only">Search</span>
           </Button>
         </div>
 
         {locationError && <p className="mt-2 px-3 text-destructive text-xs">{locationError}</p>}
 
         {/* Quick filter chips */}
-        <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-0.5">
+        <div className="mt-3 flex flex-wrap gap-2">
           {QUICK_CHIPS.map((chip) => {
             const active = chip.isActive(filters)
             return (
-              <button
+              <Button
                 aria-pressed={active}
                 className={cn(
-                  "shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1 font-medium text-xs transition-colors",
+                  "h-11 shrink-0 whitespace-nowrap rounded-md border px-3 font-medium text-xs transition-colors",
                   active
                     ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
                     : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
                 )}
                 key={chip.label}
                 onClick={() => chip.apply(actions, active)}
+                size="sm"
                 type="button"
+                variant="outline"
               >
                 {chip.label}
-              </button>
+              </Button>
             )
           })}
         </div>

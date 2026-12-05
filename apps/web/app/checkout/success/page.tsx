@@ -22,7 +22,7 @@ function CoachingSuccessCard({ bookingId }: { bookingId: Id<"coachingBookings"> 
 
   if (!booking) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">Loading booking details...</p>
@@ -40,12 +40,12 @@ function CoachingSuccessCard({ bookingId }: { bookingId: Id<"coachingBookings"> 
         : "Full-day session"
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
       <Card>
         <CardContent className="py-12">
           <div className="mx-auto max-w-xl text-center">
             <CheckCircle2 className="mx-auto mb-4 size-16 text-green-500" />
-            <h1 className="mb-2 font-bold text-4xl">Session Confirmed!</h1>
+            <h1 className="mb-2 break-words font-bold text-3xl sm:text-4xl">Session Confirmed!</h1>
             <p className="mb-8 text-lg text-muted-foreground">
               Your payment went through. {booking.coach?.name || "Your coach"} has been notified.
             </p>
@@ -169,7 +169,7 @@ function CheckoutSuccessContent() {
 
   if (!reservationId) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <h2 className="mb-2 font-bold text-2xl">Invalid Reservation</h2>
@@ -185,7 +185,7 @@ function CheckoutSuccessContent() {
 
   if (reservation === undefined) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">Loading reservation details...</p>
@@ -203,10 +203,10 @@ function CheckoutSuccessContent() {
     const { title, message, canRetry, needsReview } = rentalPaymentNotice(reservation)
 
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent aria-live="polite" className="py-12 text-center">
-            <h1 className="mb-2 font-bold text-2xl">{title}</h1>
+            <h1 className="mb-2 break-words font-bold text-2xl">{title}</h1>
             <p className="mb-6 text-muted-foreground">{message}</p>
             {reservation && (
               <div className="mx-auto mb-6 max-w-md text-left">
@@ -248,12 +248,14 @@ function CheckoutSuccessContent() {
   const primaryImage = (r2Url(primaryImageData?.r2Key) ?? primaryImageData?.imageUrl) || ""
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <Card>
         <CardContent className="py-12">
           <div className="mx-auto max-w-2xl text-center">
             <CheckCircle2 className="mx-auto mb-4 size-16 text-green-500" />
-            <h1 className="mb-2 font-bold text-4xl">Reservation Confirmed!</h1>
+            <h1 className="mb-2 break-words font-bold text-3xl sm:text-4xl">
+              Reservation Confirmed!
+            </h1>
             <p className="mb-8 text-lg text-muted-foreground">
               Your payment has been processed successfully. Your reservation details are below.
             </p>
@@ -361,7 +363,7 @@ export default function CheckoutSuccessPage() {
   return (
     <Suspense
       fallback={
-        <div className="container mx-auto max-w-4xl px-4 py-8">
+        <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-muted-foreground">Loading...</p>

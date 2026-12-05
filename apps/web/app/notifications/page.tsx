@@ -122,13 +122,13 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
       <div>
-        <h1 className="font-bold text-3xl md:text-4xl">Notifications</h1>
+        <h1 className="break-words font-bold text-3xl md:text-4xl">Notifications</h1>
         <p className="mt-2 text-muted-foreground">Stay updated on your rentals and messages</p>
       </div>
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle>All Notifications</CardTitle>
               <CardDescription>{notifications.length} notification(s) total</CardDescription>

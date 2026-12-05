@@ -3,10 +3,7 @@ import Link from "next/link"
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-10">
-      {/* Subtle brand glow */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,rgba(239,28,37,0.10),transparent_70%)]" />
-
+    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10">
       <div className="relative w-full max-w-md">
         {/* Brand */}
         <div className="mb-7 flex justify-center">

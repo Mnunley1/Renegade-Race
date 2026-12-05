@@ -16,6 +16,7 @@ const isPublicRoute = createRouteMatcher([
   "/cancellation-policy(.*)",
   "/terms(.*)",
   "/privacy(.*)",
+  "/cookie-preferences",
   "/contact(.*)",
   "/motorsports(.*)",
   "/coaches(.*)",

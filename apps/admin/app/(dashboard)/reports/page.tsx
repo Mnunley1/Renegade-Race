@@ -30,6 +30,7 @@ import { useMutation, useQuery } from "convex/react"
 import { AlertCircle, Car, CheckCircle2, Clock, MessageSquare, Search, User } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { PageHeader } from "@/components/page-header"
 import { api } from "@/lib/convex"
 
 export default function ReportsPage() {
@@ -140,23 +141,23 @@ export default function ReportsPage() {
   return (
     <>
       <div className="space-y-8">
-        <div>
-          <h1 className="font-bold text-2xl md:text-3xl">Reports Management</h1>
-          <p className="mt-2 text-muted-foreground">Review and resolve user-reported content</p>
-        </div>
+        <PageHeader
+          description="Review and resolve user-reported content"
+          title="Reports Management"
+        />
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col items-start justify-between gap-4 xl:flex-row xl:items-center">
               <div>
                 <CardTitle>All Reports</CardTitle>
                 <CardDescription>{filteredReports?.length || 0} report(s) found</CardDescription>
               </div>
-              <div className="flex gap-2">
-                <div className="relative">
+              <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row xl:w-auto">
+                <div className="relative min-w-0 flex-1">
                   <Search className="absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    className="w-64 pl-8"
+                    className="w-full pl-8 sm:w-64"
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search reports..."
                     value={searchQuery}
@@ -172,7 +173,7 @@ export default function ReportsPage() {
                   }
                   value={statusFilter || "all"}
                 >
-                  <SelectTrigger className="w-40">
+                  <SelectTrigger className="w-full sm:w-40">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -195,8 +196,8 @@ export default function ReportsPage() {
                     key={report._id}
                     onClick={() => setSelectedReport(report)}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 space-y-2">
+                    <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+                      <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-center gap-2">
                           {getStatusBadge(report.status)}
                           <div className="flex items-center gap-1">
@@ -212,7 +213,7 @@ export default function ReportsPage() {
                         <p className="line-clamp-2 text-muted-foreground text-sm">
                           {report.description}
                         </p>
-                        <div className="flex gap-4 text-muted-foreground text-xs">
+                        <div className="flex flex-wrap gap-x-4 gap-y-2 text-muted-foreground text-xs">
                           <span>
                             <strong>Reporter:</strong> {report.reporter?.name || "Unknown"}
                           </span>
@@ -309,7 +310,7 @@ export default function ReportsPage() {
                       value={adminNotes}
                     />
                   </div>
-                  <div className="flex justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       disabled={isSubmitting}
                       onClick={() => setSelectedReport(null)}

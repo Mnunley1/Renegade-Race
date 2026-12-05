@@ -18,21 +18,12 @@ import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { cn } from "@workspace/ui/lib/utils"
 import { useMutation, useQuery } from "convex/react"
-import {
-  AlertTriangle,
-  Calendar,
-  Car,
-  ChevronRight,
-  Clock,
-  CreditCard,
-  MapPin,
-  XCircle,
-} from "lucide-react"
-import Image from "next/image"
+import { AlertTriangle, Car, ChevronRight, CreditCard, XCircle } from "lucide-react"
 import Link from "next/link"
 import type { ComponentProps } from "react"
 import { useState } from "react"
 import { toast } from "sonner"
+import Image from "@/components/public-image"
 import { RentalPaymentSummary, useRentalPayment } from "@/components/rental-payment-summary"
 import { RentalSettlementNotice } from "@/components/rental-settlement-notice"
 import { StatusBadge } from "@/components/status-badge"
@@ -174,78 +165,81 @@ export function TripCard({
 
   return (
     <Card
-      className={cn(
-        "group overflow-hidden border bg-card transition-all duration-300 hover:border-foreground/15 hover:shadow-[0_14px_32px_-16px_rgba(0,0,0,0.22)]",
-        className
-      )}
+      className={cn("overflow-hidden rounded-xl border bg-card py-0 shadow-none", className)}
       {...props}
     >
-      <div className="flex flex-col sm:flex-row">
-        {/* Vehicle Image */}
-        <div className="relative h-44 w-full shrink-0 overflow-hidden bg-muted sm:h-auto sm:w-60 md:w-72">
+      <div className="flex min-w-0 flex-col lg:flex-row">
+        <div
+          className={cn(
+            "relative mx-4 mt-4 shrink-0 overflow-hidden rounded-lg bg-muted lg:mr-0 lg:mb-4 lg:w-44 xl:w-52",
+            vehicleImage ? "h-32 sm:h-40 lg:h-36" : "h-24 lg:h-32"
+          )}
+        >
           {vehicleImage ? (
             <Image
               alt={vehicleName}
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
+              className="object-cover"
+              fallback={<span className="text-muted-foreground text-sm">Photo not available</span>}
               fill
-              sizes="(max-width: 640px) 100vw, 288px"
+              sizes="(max-width: 1023px) 100vw, 208px"
               src={vehicleImage}
             />
           ) : (
-            <div className="flex h-full items-center justify-center bg-muted">
-              <Car className="size-14 text-muted-foreground/50" />
+            <div className="flex h-full items-center justify-center gap-3 text-muted-foreground">
+              <Car aria-hidden="true" className="size-7" />
+              <span className="text-sm">Photo not available</span>
             </div>
           )}
-          {/* Status Badge */}
-          <div className="absolute top-3 left-3 z-10">
-            {needsReview ? (
-              <Badge>Needs review</Badge>
-            ) : (
-              <StatusBadge
-                className="border border-white/15 bg-black/55 text-white backdrop-blur-md"
-                status={status}
-              />
-            )}
-          </div>
         </div>
 
-        <CardContent className="flex flex-1 flex-col gap-3 p-5">
-          {/* Title + price */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="truncate font-semibold text-lg tracking-tight transition-colors group-hover:text-primary">
+        <CardContent className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-48">
+              <h3 className="break-words font-semibold text-xl leading-snug tracking-tight">
                 {formatVehicleTitle({ year: vehicleYear, make: vehicleMake, model: vehicleModel })}
               </h3>
-              <div className="mt-1 flex items-center gap-1.5 text-muted-foreground text-sm">
-                <MapPin className="size-3.5 shrink-0" />
-                <span className="truncate">{location}</span>
-              </div>
+              {location && (
+                <p className="mt-1 break-words text-muted-foreground text-sm">{location}</p>
+              )}
             </div>
-            <div className="shrink-0 text-right">
-              <div className="text-muted-foreground text-xs">Rental subtotal</div>
-              <div className="font-bold text-foreground text-lg tracking-tight">
-                {formatRentalUsd(totalAmount)}
-              </div>
-              <div className="text-muted-foreground text-xs">
-                {formatRentalUsd(dailyRate)}/day · {totalDays}d
-              </div>
-            </div>
+            {needsReview ? <Badge>Needs review</Badge> : <StatusBadge status={status} />}
           </div>
 
-          {/* Dates + times inline */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-sm">
-            <span className="flex items-center gap-1.5">
-              <Calendar className="size-3.5 shrink-0 text-primary" />
-              {formatDate(startDate)} – {formatDate(endDate)} · {totalDays}{" "}
-              {totalDays === 1 ? "day" : "days"}
-            </span>
-            {(pickupTime || dropoffTime) && (
-              <span className="flex items-center gap-1.5">
-                <Clock className="size-3.5 shrink-0 text-primary" />
-                {pickupTime ? formatTime(pickupTime) : "—"}
-                {dropoffTime ? ` – ${formatTime(dropoffTime)}` : ""}
-              </span>
-            )}
+          <dl className="grid grid-cols-2 gap-4 rounded-lg bg-muted/40 p-3">
+            <div className="min-w-0">
+              <dt className="text-muted-foreground text-xs">Pickup</dt>
+              <dd className="mt-1 break-words font-medium text-sm">
+                {formatDate(startDate)}
+                {pickupTime && (
+                  <span className="mt-1 block font-normal text-muted-foreground">
+                    {formatTime(pickupTime)}
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-muted-foreground text-xs">Return</dt>
+              <dd className="mt-1 break-words font-medium text-sm">
+                {formatDate(endDate)}
+                {dropoffTime && (
+                  <span className="mt-1 block font-normal text-muted-foreground">
+                    {formatTime(dropoffTime)}
+                  </span>
+                )}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="text-muted-foreground text-sm">
+              {formatRentalUsd(dailyRate)}/day · {totalDays} {totalDays === 1 ? "day" : "days"}
+            </p>
+            <div className="min-w-0 text-right">
+              <p className="text-muted-foreground text-xs">Rental subtotal</p>
+              <p className="mt-1 font-semibold text-2xl tracking-tight">
+                {formatRentalUsd(totalAmount)}
+              </p>
+            </div>
           </div>
 
           {/* Add-ons as quiet chips */}
@@ -253,7 +247,7 @@ export function TripCard({
             <div className="flex flex-wrap gap-1.5">
               {addOns.slice(0, 3).map((addOn, index) => (
                 <Badge
-                  className="border-transparent bg-muted font-normal text-muted-foreground"
+                  className="max-w-full whitespace-normal break-words rounded-md border-transparent bg-muted font-normal text-muted-foreground"
                   key={index}
                   variant="secondary"
                 >
@@ -262,7 +256,7 @@ export function TripCard({
               ))}
               {addOns.length > 3 && (
                 <Badge
-                  className="border-transparent bg-muted font-normal text-muted-foreground"
+                  className="max-w-full whitespace-normal break-words rounded-md border-transparent bg-muted font-normal text-muted-foreground"
                   variant="secondary"
                 >
                   +{addOns.length - 3}
@@ -275,7 +269,7 @@ export function TripCard({
           {status === "completed" && activeDamageInvoice && (
             <div className="rounded-lg border p-3">
               {activeDamageInvoice.status === "pending_review" && (
-                <div className="flex items-center gap-2 text-sm text-yellow-700 dark:text-yellow-400">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-yellow-700 dark:text-yellow-400">
                   <AlertTriangle className="size-4 shrink-0" />
                   <span className="font-medium">Damage claim filed</span>
                   <span className="ml-auto text-muted-foreground">
@@ -285,7 +279,7 @@ export function TripCard({
               )}
               {activeDamageInvoice.status === "payment_pending" && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-orange-700 text-sm dark:text-orange-400">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 text-orange-700 text-sm dark:text-orange-400">
                     <AlertTriangle className="size-4 shrink-0" />
                     <span className="font-medium">Damage payment required</span>
                     <span className="ml-auto font-bold">
@@ -293,7 +287,7 @@ export function TripCard({
                     </span>
                   </div>
                   {activeDamageInvoice.stripeCheckoutUrl && (
-                    <Button asChild className="w-full" size="sm" variant="destructive">
+                    <Button asChild className="min-h-11 w-full" size="sm" variant="destructive">
                       <a href={activeDamageInvoice.stripeCheckoutUrl}>
                         <CreditCard className="mr-2 size-4" />
                         Pay now
@@ -303,7 +297,7 @@ export function TripCard({
                 </div>
               )}
               {activeDamageInvoice.status === "paid" && (
-                <div className="flex items-center gap-2 text-green-700 text-sm dark:text-green-400">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-green-700 text-sm dark:text-green-400">
                   <AlertTriangle className="size-4 shrink-0" />
                   <span className="font-medium">Damage charge paid</span>
                   <span className="ml-auto text-muted-foreground">
@@ -326,14 +320,14 @@ export function TripCard({
           />
 
           {needsReview && (
-            <p className="text-sm">
+            <p className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">
               Payment received; booking needs review. Contact support to resolve the booking. Do not
               submit another payment.
             </p>
           )}
 
           {/* Actions */}
-          <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-4">
+          <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-4 [&>a]:min-h-11">
             {needsReview && (
               <Button asChild size="sm">
                 <Link href="/contact">Contact Support</Link>
@@ -374,7 +368,7 @@ export function TripCard({
               <AlertDialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
                 <AlertDialogTrigger asChild>
                   <Button
-                    className="ml-auto text-destructive hover:text-destructive"
+                    className="ml-auto min-h-11 text-destructive hover:text-destructive"
                     size="sm"
                     variant="ghost"
                   >
@@ -425,9 +419,11 @@ export function TripCard({
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel disabled={isCancelling}>Keep Reservation</AlertDialogCancel>
+                    <AlertDialogCancel className="min-h-11" disabled={isCancelling}>
+                      Keep Reservation
+                    </AlertDialogCancel>
                     <AlertDialogAction
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       disabled={isCancelling}
                       onClick={handleCancel}
                     >

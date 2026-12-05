@@ -28,7 +28,7 @@ export default function OnboardingCompletePage() {
   }
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-16">
+    <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
       <Card className="border-green-200 dark:border-green-900">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">

@@ -207,6 +207,15 @@ describe("public media cards and galleries", () => {
     )
   })
 
+  it("keeps the rental card usable after a photo fails", () => {
+    render(<VehicleCard {...car} appearance="rental" hostStripeReady={false} />)
+    fireEvent.error(screen.getByAltText("2026 Test Car"))
+    expect(screen.getByText("Photo not available")).toBeInTheDocument()
+    expect(screen.getByText("Coming soon")).toBeInTheDocument()
+    expect(screen.getByText("$100.00")).toBeInTheDocument()
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/vehicles/car")
+  })
+
   it("keeps a valid legacy card URL when bucket configuration is missing", () => {
     vi.stubEnv("NEXT_PUBLIC_R2_PUBLIC_URL", "")
     render(<VehicleCard {...car} image="https://images.unsplash.com/car.jpg" />)

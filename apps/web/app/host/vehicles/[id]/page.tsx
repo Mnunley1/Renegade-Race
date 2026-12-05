@@ -163,7 +163,7 @@ export default function HostVehicleDetailPage() {
   // Show loading state
   if (vehicle === undefined || allReservations === undefined) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -177,7 +177,7 @@ export default function HostVehicleDetailPage() {
   // Show error if vehicle not found
   if (!vehicle) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <XCircle className="mx-auto mb-4 size-12 text-destructive" />
@@ -253,7 +253,7 @@ export default function HostVehicleDetailPage() {
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex-1">
             <div className="mb-1.5 flex flex-wrap items-center gap-3">
-              <h1 className="font-bold text-3xl tracking-tight sm:text-4xl">
+              <h1 className="break-words font-bold text-3xl tracking-tight sm:text-4xl">
                 {formatVehicleTitle(vehicle)}
               </h1>
               {getStatusBadge()}

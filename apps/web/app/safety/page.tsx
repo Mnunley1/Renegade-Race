@@ -58,9 +58,11 @@ export default function SafetyPage() {
   ]
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-16 text-center">
-        <h1 className="mb-4 font-bold text-3xl md:text-4xl lg:text-5xl">Track Day Safety</h1>
+        <h1 className="mb-4 break-words font-bold text-3xl md:text-4xl lg:text-5xl">
+          Track Day Safety
+        </h1>
         <p className="mx-auto max-w-2xl text-muted-foreground text-xl">
           Your safety is our top priority. Review these guidelines before your track day to ensure a
           safe and enjoyable experience

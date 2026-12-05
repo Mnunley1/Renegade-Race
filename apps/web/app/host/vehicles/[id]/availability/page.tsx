@@ -183,7 +183,7 @@ export default function HostVehicleAvailabilityPage() {
   // Show loading state
   if (vehicle === undefined || calendarData === undefined) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -197,7 +197,7 @@ export default function HostVehicleAvailabilityPage() {
   // Show error if vehicle not found
   if (!vehicle) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <XCircle className="mx-auto mb-4 size-12 text-destructive" />
@@ -447,7 +447,7 @@ export default function HostVehicleAvailabilityPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
         <Link href={`/host/vehicles/${vehicleId}`}>
           <Button className="mb-6" variant="outline">
@@ -458,7 +458,7 @@ export default function HostVehicleAvailabilityPage() {
       </div>
 
       <div className="mb-6">
-        <h1 className="mb-2 font-bold text-3xl">
+        <h1 className="mb-2 break-words font-bold text-3xl">
           Manage Availability - {formatVehicleTitle(vehicle)}
         </h1>
         <p className="text-muted-foreground">
@@ -780,7 +780,7 @@ export default function HostVehicleAvailabilityPage() {
 
       {/* Edit Availability Settings Dialog */}
       <Dialog onOpenChange={setEditSettingsDialogOpen} open={editSettingsDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-[min(42rem,calc(100vw-2rem))]">
           <DialogHeader>
             <DialogTitle>Edit Availability Settings</DialogTitle>
             <DialogDescription>

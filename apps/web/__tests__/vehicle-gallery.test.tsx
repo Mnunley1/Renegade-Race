@@ -36,6 +36,10 @@ it.each([
     "src",
     "https://public.example.test/images/vehicles/car/photo"
   )
+  expect(within(dialog).getByRole("img", { name: "Test Car - Image 1" })).toHaveAttribute(
+    "sizes",
+    "100vw"
+  )
   expect(within(dialog).queryByRole("button", { name: "Next image" })).toBeNull()
   expect(within(dialog).queryByText("Use arrows to navigate")).toBeNull()
   if (method === "Escape") await user.keyboard("{Escape}")

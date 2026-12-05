@@ -10,14 +10,16 @@ export const metadata: Metadata = {
 
 export default function TermsOfUsePage() {
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-8 text-center">
-        <h1 className="mb-4 font-bold text-4xl md:text-5xl">Terms of Use</h1>
+        <h1 className="mb-4 break-words font-bold text-3xl sm:text-4xl md:text-5xl">
+          Terms of Use
+        </h1>
         <p className="text-lg text-muted-foreground">Effective as of January 9, 2025</p>
       </div>
 
       <Card>
-        <CardContent className="space-y-8 p-8">
+        <CardContent className="space-y-8 p-4 leading-relaxed sm:p-8">
           <section>
             <p className="text-muted-foreground leading-relaxed">
               Welcome to the RaceRentals, LLC Terms of Use agreement. For purposes of this

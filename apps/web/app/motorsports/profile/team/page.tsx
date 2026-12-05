@@ -307,7 +307,7 @@ function TeamProfileForm() {
   // Show loading state while checking authentication
   if (!userLoaded) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -344,7 +344,7 @@ function TeamProfileForm() {
   }
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <Link href="/motorsports/teams">
         <Button className="mb-6" variant="outline">
           <ArrowLeft className="mr-2 size-4" />

@@ -27,7 +27,7 @@ function RequestSentContent() {
 
   if (!reservationId) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <h2 className="mb-2 font-bold text-2xl">Invalid Request</h2>
@@ -43,7 +43,7 @@ function RequestSentContent() {
 
   if (!reservation) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">Loading reservation details...</p>
@@ -61,12 +61,12 @@ function RequestSentContent() {
   const primaryImage = (r2Url(primaryImageData?.r2Key) ?? primaryImageData?.imageUrl) || ""
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <Card>
         <CardContent className="py-12">
           <div className="mx-auto max-w-2xl text-center">
             <Send className="mx-auto mb-4 size-16 text-blue-500" />
-            <h1 className="mb-2 font-bold text-4xl">Request Submitted!</h1>
+            <h1 className="mb-2 break-words font-bold text-3xl sm:text-4xl">Request Submitted!</h1>
             <p className="mb-8 text-lg text-muted-foreground">
               Your rental request has been sent to the host. They will review your request and get
               back to you soon.
@@ -175,7 +175,7 @@ export default function RequestSentPage() {
   return (
     <Suspense
       fallback={
-        <div className="container mx-auto max-w-4xl px-4 py-8">
+        <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-muted-foreground">Loading...</p>

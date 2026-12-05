@@ -15,6 +15,9 @@ it.each([
   ["/checkout/pay-coaching", true],
   ["/checkout/anything", true],
   ["/sso-callback", false],
+  ["/cookie-preferences", false],
+  ["/cookie-preferences?from=banner", false],
+  ["/cookie-preferences/private", true],
 ])("keeps the correct guest boundary for %s", async (path, protectedRoute) => {
   const { default: middleware } = await import("@/proxy")
   const protect = vi.fn()

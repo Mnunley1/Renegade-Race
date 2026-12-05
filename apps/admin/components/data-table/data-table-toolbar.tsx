@@ -51,17 +51,19 @@ export function DataTableToolbar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {onSearchChange && (
-        <div className="relative min-w-[200px] max-w-sm flex-1">
+        <div className="relative w-full min-w-0 flex-[1_1_16rem] sm:max-w-sm">
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="pl-9"
+            aria-label={searchPlaceholder}
+            className="h-11 pr-12 pl-9"
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
             value={search ?? ""}
           />
           {search && (
             <button
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label="Clear search"
+              className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-ring"
               onClick={() => onSearchChange("")}
               type="button"
             >
@@ -74,7 +76,11 @@ export function DataTableToolbar({
       {filters?.map((filter) => (
         <DropdownMenu key={filter.key}>
           <DropdownMenuTrigger asChild>
-            <Button className="h-9" size="sm" variant={filter.value ? "default" : "outline"}>
+            <Button
+              className="min-h-11 max-w-full whitespace-normal"
+              size="sm"
+              variant={filter.value ? "default" : "outline"}
+            >
               {filter.label}
               {filter.value && (
                 <span className="ml-1.5 rounded-sm bg-primary-foreground/20 px-1 text-xs">
@@ -108,7 +114,7 @@ export function DataTableToolbar({
 
       {hasActiveFilters && (
         <Button
-          className="h-9"
+          className="min-h-11 max-w-full whitespace-normal"
           onClick={() => {
             filters?.forEach((f) => {
               f.onChange(undefined)
@@ -122,12 +128,12 @@ export function DataTableToolbar({
         </Button>
       )}
 
-      <div className="flex-1" />
+      <div className="hidden flex-1 sm:block" />
 
       {columnVisibility && onColumnVisibilityChange && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="h-9" size="sm" variant="outline">
+            <Button className="min-h-11 max-w-full whitespace-normal" size="sm" variant="outline">
               <SlidersHorizontal className="mr-2 h-4 w-4" />
               Columns
             </Button>
@@ -149,7 +155,12 @@ export function DataTableToolbar({
       )}
 
       {onExport && (
-        <Button className="h-9" onClick={onExport} size="sm" variant="outline">
+        <Button
+          className="min-h-11 max-w-full whitespace-normal"
+          onClick={onExport}
+          size="sm"
+          variant="outline"
+        >
           <Download className="mr-2 h-4 w-4" />
           Export
         </Button>

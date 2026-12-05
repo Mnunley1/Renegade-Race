@@ -127,7 +127,7 @@ export default function CoachDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <Link href="/coaching/coaches">
             <Button className="mb-4" variant="ghost">
@@ -135,10 +135,12 @@ export default function CoachDetailPage() {
               Back to Coaches
             </Button>
           </Link>
-          <h1 className="font-bold text-3xl">{coach.user?.name || "Coach"}</h1>
+          <h1 className="font-bold text-2xl tracking-tight sm:text-3xl">
+            {coach.user?.name || "Coach"}
+          </h1>
           {coach.headline && <p className="mt-2 text-muted-foreground">{coach.headline}</p>}
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
           <StatusBadge status={coach.verificationStatus ?? "pending"} />
           <StatusBadge status={coach.isActive ? "active" : "inactive"} />
         </div>

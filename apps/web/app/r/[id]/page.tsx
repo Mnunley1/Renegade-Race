@@ -4,24 +4,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/av
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
-import { Separator } from "@workspace/ui/components/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 import { cn } from "@workspace/ui/lib/utils"
 import { useQuery } from "convex/react"
-import {
-  Award,
-  Calendar,
-  Car,
-  Check,
-  ChevronRight,
-  Flag,
-  Loader2,
-  MapPin,
-  Shield,
-  Star,
-  Trophy,
-  Users,
-} from "lucide-react"
+import { ArrowLeft, Car, Check, ChevronRight, Loader2, Star, Users } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
@@ -56,6 +42,7 @@ const PERCENTAGE_MULTIPLIER = 100
 // Helper function to format date
 function formatDate(dateString: string | number) {
   const date = new Date(dateString)
+  if (Number.isNaN(date.getTime())) return null
   return date.toLocaleDateString("en-US", { month: "short", year: "numeric" })
 }
 
@@ -88,9 +75,14 @@ function StarRating({ rating, size = "sm" }: { rating: number; size?: "sm" | "md
   }
 
   return (
-    <div className="flex items-center gap-0.5">
+    <div
+      aria-label={`${rating.toFixed(1)} out of 5 stars`}
+      className="flex shrink-0 items-center gap-0.5"
+      role="img"
+    >
       {STAR_RATINGS.map((star) => (
         <Star
+          aria-hidden="true"
           className={cn(
             sizeClasses[size],
             star <= Math.round(rating) ? "fill-amber-400 text-amber-400" : "fill-muted text-muted"
@@ -125,7 +117,6 @@ function RatingBar({ rating, count, total }: { rating: number; count: number; to
 type UserData = {
   _id?: Id<"users">
   name?: string
-  email?: string
   profileImage?: string
   profileImageR2Key?: string
   location?: string
@@ -149,7 +140,7 @@ type ReviewStats = {
 type VehicleData = {
   id: string
   image: string
-  imageKey?: string // R2 key for ImageKit - preferred over image URL
+  imageKey?: string
   name: string
   year: number
   make: string
@@ -164,7 +155,7 @@ type VehicleData = {
   drivetrain?: string
 }
 
-// Hero section component
+// Public identity and activity stay compact so listings lead on narrow screens.
 function ProfileHero({
   user,
   userRating,
@@ -174,7 +165,6 @@ function ProfileHero({
   memberSinceDate,
   isSuperHost,
   isAllStarHost,
-  isVerified,
 }: {
   user: UserData
   userRating: number
@@ -184,126 +174,89 @@ function ProfileHero({
   memberSinceDate: string | null
   isSuperHost: boolean
   isAllStarHost: boolean
-  isVerified: boolean
 }) {
-  const userInitials = user.name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || "U"
-  const bioText = user.bio || ""
-
   return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-background">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/10 via-transparent to-transparent" />
-      <div className="container relative mx-auto max-w-7xl px-4 py-12">
-        <div className="flex flex-col items-center gap-8 md:flex-row md:items-start md:gap-12">
-          {/* Profile Image & Quick Stats */}
-          <div className="flex flex-col items-center gap-4">
-            <div className="relative">
-              <Avatar className="size-36 shadow-2xl ring-4 ring-background md:size-44">
-                <AvatarImage
-                  alt={user.name || "User"}
-                  src={r2Url(user.profileImageR2Key) ?? user.profileImage}
-                />
-                <AvatarFallback className="bg-gradient-to-br from-primary to-primary/80 text-4xl text-white">
-                  {userInitials}
-                </AvatarFallback>
-              </Avatar>
-              {userRating > 0 && (
-                <div className="absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white px-4 py-2 shadow-lg dark:bg-gray-900">
-                  <Star className="size-5 fill-amber-400 text-amber-400" />
-                  <span className="font-bold text-lg">{userRating.toFixed(1)}</span>
-                </div>
-              )}
+    <header className="border-b pb-6 sm:pb-8">
+      <Link
+        className="mb-5 inline-flex min-h-11 items-center gap-2 text-muted-foreground text-sm hover:text-foreground"
+        href="/vehicles"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Back to rentals
+      </Link>
+      <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div className="flex min-w-0 items-start gap-4 sm:items-center sm:gap-6">
+          <Avatar className="size-20 shrink-0 sm:size-24">
+            <AvatarImage
+              alt={user.name || "User"}
+              src={r2Url(user.profileImageR2Key) ?? user.profileImage}
+            />
+            <AvatarFallback className="bg-primary/10 font-semibold text-2xl text-primary sm:text-3xl">
+              {user.name?.[0]?.toUpperCase() || "U"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words font-bold text-2xl leading-tight tracking-tight sm:text-3xl lg:text-4xl">
+              {user.name || "User"}
+            </h1>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-sm">
+              {user.location && <span className="min-w-0 break-words">{user.location}</span>}
+              {memberSinceDate && <span>Joined {memberSinceDate}</span>}
             </div>
-
-            {/* Quick Stats - Mobile */}
-            <div className="flex gap-6 md:hidden">
-              <div className="text-center">
-                <p className="font-bold text-2xl">{totalReviews}</p>
-                <p className="text-muted-foreground text-sm">Reviews</p>
-              </div>
-              <Separator className="h-12" orientation="vertical" />
-              <div className="text-center">
-                <p className="font-bold text-2xl">{vehicleCount}</p>
-                <p className="text-muted-foreground text-sm">Vehicles</p>
-              </div>
-              <Separator className="h-12" orientation="vertical" />
-              <div className="text-center">
-                <p className="font-bold text-2xl">{totalRentals}</p>
-                <p className="text-muted-foreground text-sm">Rentals</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Profile Info */}
-          <div className="flex-1 text-center md:text-left">
-            <div className="mb-4 flex flex-col items-center gap-3 md:flex-row md:items-start md:gap-4">
-              <h1 className="font-bold text-3xl md:text-4xl">{user.name || "User"}</h1>
-              <div className="flex flex-wrap justify-center gap-2 md:justify-start">
-                {isSuperHost && (
-                  <Badge className="gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600">
-                    <Trophy className="size-3.5" />
-                    Super Host
-                  </Badge>
+            {(isSuperHost || isAllStarHost || user.isEmailVerified || user.isPhoneVerified) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(isSuperHost || isAllStarHost) && (
+                  <Badge variant="outline">{isSuperHost ? "Super Host" : "All-Star Host"}</Badge>
                 )}
-                {isAllStarHost && !isSuperHost && (
-                  <Badge className="gap-1.5 bg-primary text-primary-foreground">
-                    <Award className="size-3.5" />
-                    All-Star Host
-                  </Badge>
+                {user.isEmailVerified && (
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
+                    <Check aria-hidden="true" className="size-3.5" />
+                    Email provided
+                  </span>
                 )}
-                {isVerified && (
-                  <Badge className="gap-1.5" variant="secondary">
-                    <Shield className="size-3.5" />
-                    Verified
-                  </Badge>
+                {user.isPhoneVerified && (
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
+                    <Check aria-hidden="true" className="size-3.5" />
+                    Phone provided
+                  </span>
                 )}
               </div>
-            </div>
-
-            {/* Location & Member Info */}
-            <div className="mb-6 flex flex-wrap items-center justify-center gap-4 text-muted-foreground md:justify-start">
-              {user.location && (
-                <span className="flex items-center gap-1.5">
-                  <MapPin className="size-4" />
-                  {user.location}
-                </span>
-              )}
-              {memberSinceDate && (
-                <span className="flex items-center gap-1.5">
-                  <Calendar className="size-4" />
-                  Joined {memberSinceDate}
-                </span>
-              )}
-            </div>
-
-            {bioText && (
-              <p className="mb-6 max-w-2xl text-muted-foreground leading-relaxed">{bioText}</p>
             )}
-
-            {/* Quick Stats - Desktop */}
-            <div className="hidden gap-8 md:flex">
-              <div className="text-center">
-                <p className="font-bold text-3xl">{totalReviews}</p>
-                <p className="text-muted-foreground text-sm">Reviews</p>
-              </div>
-              <Separator className="h-16" orientation="vertical" />
-              <div className="text-center">
-                <p className="font-bold text-3xl">{vehicleCount}</p>
-                <p className="text-muted-foreground text-sm">Vehicles</p>
-              </div>
-              <Separator className="h-16" orientation="vertical" />
-              <div className="text-center">
-                <p className="font-bold text-3xl">{totalRentals}</p>
-                <p className="text-muted-foreground text-sm">Completed Rentals</p>
-              </div>
-            </div>
           </div>
         </div>
+        <dl className="grid grid-cols-3 gap-3 sm:gap-6 md:min-w-80">
+          <div className="min-w-0">
+            <dt className="text-muted-foreground text-xs sm:text-sm">Vehicles</dt>
+            <dd className="mt-1 font-semibold text-xl sm:text-2xl">{vehicleCount}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-muted-foreground text-xs sm:text-sm">Reviews</dt>
+            <dd className="mt-1 font-semibold text-xl sm:text-2xl">
+              {totalReviews > 0 ? (
+                <>
+                  <span className="inline-flex items-center gap-1">
+                    <Star aria-hidden="true" className="size-4 fill-primary text-primary" />
+                    {userRating.toFixed(1)}
+                  </span>
+                  <span className="ml-1.5 font-normal text-muted-foreground text-sm">
+                    ({totalReviews})
+                  </span>
+                </>
+              ) : (
+                "0"
+              )}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-muted-foreground text-xs sm:text-sm">Completed rentals</dt>
+            <dd className="mt-1 font-semibold text-xl sm:text-2xl">{totalRentals}</dd>
+          </div>
+        </dl>
       </div>
-    </div>
+    </header>
   )
 }
 
-// Sidebar component
 function ProfileSidebar({
   user,
   firstName,
@@ -323,160 +276,89 @@ function ProfileSidebar({
   isSuperHost: boolean
   isAllStarHost: boolean
 }) {
+  const hasAbout = Boolean(user.bio || user.experience || user.interests?.length)
   return (
-    <div className="space-y-6 lg:col-span-1">
-      {/* About Card */}
-      <Card>
-        <CardContent className="p-6">
-          <h3 className="mb-4 flex items-center gap-2 font-semibold text-lg">
-            <Users className="size-5 text-primary" />
+    <aside aria-label="Profile details" className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
+      {hasAbout && (
+        <section aria-labelledby="profile-about-heading" className="space-y-4 border-b pb-8">
+          <h2 className="break-words font-semibold text-xl" id="profile-about-heading">
             About {firstName}
-          </h3>
-          <div className="space-y-4">
-            {/* Experience Level */}
-            {user.experience && (
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                  <Flag className="size-4 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium text-sm">{user.experience}</p>
-                  <p className="text-muted-foreground text-xs">Experience Level</p>
-                </div>
-              </div>
-            )}
-
-            {/* Location */}
-            {user.location && (
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                  <MapPin className="size-4 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium text-sm">{user.location}</p>
-                  <p className="text-muted-foreground text-xs">Location</p>
-                </div>
-              </div>
-            )}
-
-            {/* Member Since */}
-            {user.memberSince && (
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                  <Calendar className="size-4 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium text-sm">
-                    {new Date(user.memberSince).toLocaleDateString("en-US", {
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </p>
-                  <p className="text-muted-foreground text-xs">Member Since</p>
-                </div>
-              </div>
-            )}
-
-            {/* Verified Badge */}
-            {user.isEmailVerified && (
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-green-500/10">
-                  <Check className="size-4 text-green-600" />
-                </div>
-                <div>
-                  <p className="font-medium text-sm">Verified Member</p>
-                  <p className="text-muted-foreground text-xs">Identity confirmed</p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Interests/Specialties */}
+          </h2>
+          {user.bio && (
+            <p className="whitespace-pre-line break-words text-muted-foreground text-sm leading-relaxed">
+              {user.bio}
+            </p>
+          )}
+          {user.experience && (
+            <dl className="text-sm">
+              <dt className="text-muted-foreground">Experience level</dt>
+              <dd className="mt-1 break-words font-medium">{user.experience}</dd>
+            </dl>
+          )}
           {user.interests && user.interests.length > 0 && (
-            <div className="mt-5 border-t pt-5">
-              <p className="mb-3 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-                Interests
-              </p>
+            <div>
+              <h3 className="mb-3 font-medium text-sm">Interests</h3>
               <div className="flex flex-wrap gap-2">
                 {user.interests.map((interest) => (
-                  <Badge className="text-xs" key={interest} variant="secondary">
+                  <Badge
+                    className="max-w-full whitespace-normal break-words"
+                    key={interest}
+                    variant="secondary"
+                  >
                     {interest}
                   </Badge>
                 ))}
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Rating Breakdown Card */}
-      {totalReviews > 0 && reviewStats && (
-        <Card>
-          <CardContent className="p-6">
-            <h3 className="mb-4 flex items-center gap-2 font-semibold text-lg">
-              <Star className="size-5 text-amber-400" />
-              Rating Breakdown
-            </h3>
-            <div className="mb-4 flex items-center gap-4">
-              <div className="text-center">
-                <p className="font-bold text-4xl">{userRating.toFixed(1)}</p>
-                <StarRating rating={userRating} size="md" />
-                <p className="mt-1 text-muted-foreground text-sm">{totalReviews} reviews</p>
-              </div>
-            </div>
-            <Separator className="my-4" />
-            <div className="space-y-2">
-              {[...STAR_RATINGS].reverse().map((rating) => (
-                <RatingBar
-                  count={reviewStats.ratingBreakdown?.[rating] || 0}
-                  key={rating}
-                  rating={rating}
-                  total={totalReviews}
-                />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        </section>
       )}
-
-      {/* Host Highlights */}
-      {(isAllStarHost || isSuperHost) && (
-        <Card className="overflow-hidden">
-          <div className="bg-gradient-to-r from-primary/10 to-primary/5 p-6">
-            <h3 className="mb-4 flex items-center gap-2 font-semibold text-lg">
-              <Trophy className="size-5 text-primary" />
-              Host Highlights
-            </h3>
-            <div className="space-y-4">
-              {isSuperHost && (
-                <div className="flex items-start gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-500 to-orange-500">
-                    <Trophy className="size-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="font-semibold">Super Host</p>
-                    <p className="text-muted-foreground text-sm">
-                      One of our highest-rated and most experienced hosts with 25+ rentals
-                    </p>
-                  </div>
-                </div>
-              )}
-              <div className="flex items-start gap-3">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                  <Flag className="size-5 text-primary" />
-                </div>
-                <div>
-                  <p className="font-semibold">Experienced Host</p>
-                  <p className="text-muted-foreground text-sm">
-                    {totalRentals}+ successful rentals completed
-                  </p>
-                </div>
-              </div>
+      {totalReviews > 0 && reviewStats && (
+        <section aria-labelledby="rating-breakdown-heading" className="space-y-4 border-b pb-8">
+          <h2 className="font-semibold text-xl" id="rating-breakdown-heading">
+            Rating breakdown
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold text-3xl">{userRating.toFixed(1)}</span>
+            <div>
+              <StarRating rating={userRating} size="md" />
+              <p className="mt-1 text-muted-foreground text-xs">{totalReviews} reviews</p>
             </div>
           </div>
-        </Card>
+          <div className="space-y-2">
+            {[...STAR_RATINGS].reverse().map((rating) => (
+              <RatingBar
+                count={reviewStats.ratingBreakdown?.[rating] || 0}
+                key={rating}
+                rating={rating}
+                total={totalReviews}
+              />
+            ))}
+          </div>
+        </section>
       )}
-    </div>
+      {(isAllStarHost || isSuperHost) && (
+        <section aria-labelledby="host-highlights-heading" className="space-y-4">
+          <h2 className="font-semibold text-xl" id="host-highlights-heading">
+            Host highlights
+          </h2>
+          {isSuperHost && (
+            <div>
+              <h3 className="font-medium text-sm">Super Host</h3>
+              <p className="mt-1 text-muted-foreground text-sm">
+                One of our highest-rated and most experienced hosts with 25+ rentals
+              </p>
+            </div>
+          )}
+          <div>
+            <h3 className="font-medium text-sm">Experienced Host</h3>
+            <p className="mt-1 text-muted-foreground text-sm">
+              {totalRentals}+ successful rentals completed
+            </p>
+          </div>
+        </section>
+      )}
+    </aside>
   )
 }
 
@@ -498,28 +380,30 @@ function ReviewCard({ review, firstName }: { review: ReviewData; firstName: stri
     <Card>
       <CardContent className="p-6">
         <div className="flex items-start gap-4">
-          <Avatar className="size-12">
+          <Avatar className="size-10 shrink-0 sm:size-12">
             <AvatarImage
               alt={review.reviewer?.name || "Reviewer"}
               src={r2Url(review.reviewer?.profileImageR2Key) ?? review.reviewer?.profileImage}
             />
             <AvatarFallback>{review.reviewer?.name?.[0]?.toUpperCase() || "R"}</AvatarFallback>
           </Avatar>
-          <div className="flex-1">
-            <div className="mb-2 flex items-start justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-semibold">{review.reviewer?.name || "Guest"}</p>
+                <p className="break-words font-semibold">{review.reviewer?.name || "Guest"}</p>
                 <p className="text-muted-foreground text-sm">
                   {formatRelativeTime(review.createdAt)}
                 </p>
               </div>
               <StarRating rating={review.rating} size="sm" />
             </div>
-            {review.title && <h4 className="mb-2 font-medium">{review.title}</h4>}
-            <p className="text-muted-foreground leading-relaxed">{review.review}</p>
+            {review.title && <h4 className="mb-2 break-words font-medium">{review.title}</h4>}
+            <p className="whitespace-pre-line break-words text-muted-foreground leading-relaxed">
+              {review.review}
+            </p>
             {review.vehicle && (
               <Link
-                className="mt-3 flex items-center gap-2 text-primary text-sm hover:underline"
+                className="mt-3 flex min-w-0 flex-wrap items-center gap-2 break-words text-primary text-sm hover:underline"
                 href={`/vehicles/${review.vehicleId}`}
               >
                 <Car className="size-4" />
@@ -530,7 +414,9 @@ function ReviewCard({ review, firstName }: { review: ReviewData; firstName: stri
             {review.response && (
               <div className="mt-4 rounded-lg bg-muted/50 p-4">
                 <p className="mb-2 font-medium text-sm">Response from {firstName}</p>
-                <p className="text-muted-foreground text-sm">{review.response.text}</p>
+                <p className="whitespace-pre-line break-words text-muted-foreground text-sm">
+                  {review.response.text}
+                </p>
               </div>
             )}
           </div>
@@ -569,7 +455,7 @@ export default function UserProfilePage() {
     if (!vehicles) {
       return []
     }
-    return vehicles.map((v: any) => v._id as Id<"vehicles">)
+    return vehicles.map((v) => v._id as Id<"vehicles">)
   }, [vehicles])
 
   const userVehicleStats = useQuery(
@@ -582,8 +468,8 @@ export default function UserProfilePage() {
     if (!vehicles) {
       return []
     }
-    return vehicles.map((vehicle: any) => {
-      const primaryImage = vehicle.images?.find((img: any) => img.isPrimary) || vehicle.images?.[0]
+    return vehicles.map((vehicle) => {
+      const primaryImage = vehicle.images?.find((img) => img.isPrimary) || vehicle.images?.[0]
       const stats = userVehicleStats?.[vehicle._id]
       return {
         id: vehicle._id,
@@ -614,13 +500,12 @@ export default function UserProfilePage() {
   // Determine badges
   const isAllStarHost =
     userRating >= ALL_STAR_HOST_MIN_RATING && totalRentals >= ALL_STAR_HOST_MIN_TRIPS
-  const isVerified = !!user?.isEmailVerified
   const isSuperHost = userRating >= SUPER_HOST_MIN_RATING && totalRentals >= SUPER_HOST_MIN_TRIPS
 
   // Show loading state
-  if (user === undefined || vehicles === undefined) {
+  if (user === undefined || (user !== null && externalId && vehicles === undefined)) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -634,12 +519,12 @@ export default function UserProfilePage() {
   // Show not found state
   if (user === null) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] flex-col items-center justify-center">
           <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-muted">
             <Users className="size-10 text-muted-foreground" />
           </div>
-          <h1 className="mb-2 font-bold text-2xl">User Not Found</h1>
+          <h1 className="mb-2 break-words font-bold text-2xl">User Not Found</h1>
           <p className="mb-6 text-center text-muted-foreground">
             The user you're looking for doesn't exist or may have been removed.
           </p>
@@ -652,13 +537,20 @@ export default function UserProfilePage() {
   }
 
   const firstName = user.name?.split(" ")[0] || "User"
+  const hasProfileDetails = Boolean(
+    user.bio ||
+      user.experience ||
+      user.interests?.length ||
+      (totalReviews > 0 && reviewStats) ||
+      isAllStarHost ||
+      isSuperHost
+  )
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-muted/30 to-background">
+    <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <ProfileHero
         isAllStarHost={isAllStarHost}
         isSuperHost={isSuperHost}
-        isVerified={isVerified}
         memberSinceDate={memberSinceDate}
         totalRentals={totalRentals}
         totalReviews={totalReviews}
@@ -668,28 +560,32 @@ export default function UserProfilePage() {
       />
 
       {/* Main Content */}
-      <div className="container mx-auto max-w-7xl px-4 py-8">
-        <div className="grid gap-8 lg:grid-cols-3">
-          <ProfileSidebar
-            firstName={firstName}
-            isAllStarHost={isAllStarHost}
-            isSuperHost={isSuperHost}
-            reviewStats={reviewStats}
-            totalRentals={totalRentals}
-            totalReviews={totalReviews}
-            user={user}
-            userRating={userRating}
-          />
-
+      <div className="py-6 sm:py-8">
+        <div
+          className={cn(
+            "grid min-w-0 gap-8 xl:gap-12",
+            hasProfileDetails &&
+              "lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]"
+          )}
+        >
           {/* Main Content Area */}
-          <div className="lg:col-span-2">
+          <div className={cn("min-w-0", hasProfileDetails && "lg:col-start-2 lg:row-start-1")}>
             <Tabs defaultValue="vehicles" onValueChange={setActiveTab} value={activeTab}>
-              <TabsList className="mb-6 grid w-full grid-cols-2">
-                <TabsTrigger className="gap-2" value="vehicles">
+              <TabsList
+                aria-label="Profile content"
+                className="mb-6 grid h-auto w-full grid-cols-2 rounded-none border-b bg-transparent p-0"
+              >
+                <TabsTrigger
+                  className="min-h-12 gap-2 rounded-none border-transparent border-b-2 px-2 py-3 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+                  value="vehicles"
+                >
                   <Car className="size-4" />
                   Vehicles ({mappedVehicles.length})
                 </TabsTrigger>
-                <TabsTrigger className="gap-2" value="reviews">
+                <TabsTrigger
+                  className="min-h-12 gap-2 rounded-none border-transparent border-b-2 px-2 py-3 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+                  value="reviews"
+                >
                   <Star className="size-4" />
                   Reviews ({totalReviews})
                 </TabsTrigger>
@@ -698,31 +594,30 @@ export default function UserProfilePage() {
               {/* Vehicles Tab */}
               <TabsContent className="mt-0" value="vehicles">
                 {mappedVehicles.length > 0 ? (
-                  <div className="grid gap-6 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-6 md:grid-cols-2">
                     {mappedVehicles.map((vehicle) => (
-                      <VehicleCard key={vehicle.id} {...vehicle} />
+                      <VehicleCard appearance="rental" key={vehicle.id} {...vehicle} />
                     ))}
                   </div>
                 ) : (
-                  <Card>
-                    <CardContent className="py-16 text-center">
-                      <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-muted">
-                        <Car className="size-8 text-muted-foreground" />
-                      </div>
-                      <h3 className="mb-2 font-semibold text-lg">No Vehicles Listed</h3>
-                      <p className="text-muted-foreground">
-                        {firstName} hasn't listed any vehicles yet.
-                      </p>
-                    </CardContent>
-                  </Card>
+                  <div className="rounded-xl border border-dashed px-5 py-10 text-center">
+                    <h3 className="mb-2 font-semibold text-lg">No Vehicles Listed</h3>
+                    <p className="text-muted-foreground">
+                      {firstName} hasn't listed any vehicles yet.
+                    </p>
+                  </div>
                 )}
               </TabsContent>
 
               {/* Reviews Tab */}
               <TabsContent className="mt-0" value="reviews">
-                {reviews && reviews.length > 0 ? (
+                {reviews === undefined && externalId ? (
+                  <output className="block py-10 text-muted-foreground text-sm">
+                    Loading reviews...
+                  </output>
+                ) : reviews && reviews.length > 0 ? (
                   <div className="space-y-4">
-                    {reviews.map((review: any) => (
+                    {reviews.map((review) => (
                       <ReviewCard
                         firstName={firstName}
                         key={review._id}
@@ -731,22 +626,29 @@ export default function UserProfilePage() {
                     ))}
                   </div>
                 ) : (
-                  <Card>
-                    <CardContent className="py-16 text-center">
-                      <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-muted">
-                        <Star className="size-8 text-muted-foreground" />
-                      </div>
-                      <h3 className="mb-2 font-semibold text-lg">No Reviews Yet</h3>
-                      <p className="text-muted-foreground">
-                        {firstName} hasn't received any reviews yet. Be the first to rent and leave
-                        a review!
-                      </p>
-                    </CardContent>
-                  </Card>
+                  <div className="rounded-xl border border-dashed px-5 py-10 text-center">
+                    <h3 className="mb-2 font-semibold text-lg">No Reviews Yet</h3>
+                    <p className="text-muted-foreground">
+                      {firstName} hasn't received any reviews yet. Be the first to rent and leave a
+                      review!
+                    </p>
+                  </div>
                 )}
               </TabsContent>
             </Tabs>
           </div>
+          {hasProfileDetails && (
+            <ProfileSidebar
+              firstName={firstName}
+              isAllStarHost={isAllStarHost}
+              isSuperHost={isSuperHost}
+              reviewStats={reviewStats}
+              totalRentals={totalRentals}
+              totalReviews={totalReviews}
+              user={user}
+              userRating={userRating}
+            />
+          )}
         </div>
       </div>
     </div>

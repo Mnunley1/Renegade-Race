@@ -22,6 +22,7 @@ import { toast } from "sonner"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
+import { formatRentalUsd } from "@/lib/rental-checkout"
 
 type SessionType = "hourly" | "half_day" | "full_day"
 
@@ -35,10 +36,6 @@ type Props = {
   endDate: Date
   open: boolean
   onOpenChange: (open: boolean) => void
-}
-
-function formatCents(cents: number) {
-  return `$${(cents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
 }
 
 function toDateKey(d: Date) {
@@ -147,10 +144,10 @@ export function CoachBookingDialog({
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Request a coaching session</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             {coachName} will review and approve. You'll be prompted to pay once approved.
           </DialogDescription>
         </DialogHeader>
@@ -158,9 +155,9 @@ export function CoachBookingDialog({
         <div className="space-y-4 py-2">
           {/* Selected date summary */}
           <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
-            <CalendarDays className="size-5 text-muted-foreground" />
-            <div>
-              <div className="font-semibold text-sm">
+            <CalendarDays aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <div className="break-words font-semibold text-sm">
                 {isMultiDay
                   ? `${format(startDate, "MMM d")} – ${format(endDate, "MMM d, yyyy")} (${totalDays} days)`
                   : format(startDate, "EEEE, MMMM d, yyyy")}
@@ -174,13 +171,14 @@ export function CoachBookingDialog({
           {/* Session type */}
           <div className="space-y-2">
             <Label>Session type</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-3">
               {sessionOptions.map((opt) => {
                 const disabled = opt.value === "hourly" && isMultiDay
                 return (
                   <button
+                    aria-pressed={sessionType === opt.value}
                     className={cn(
-                      "rounded-md border p-3 text-left transition-colors hover:border-primary",
+                      "min-h-11 rounded-md border p-3 text-left transition-colors hover:border-primary",
                       sessionType === opt.value && "border-primary bg-primary/5",
                       disabled && "cursor-not-allowed opacity-40 hover:border-input"
                     )}
@@ -191,7 +189,7 @@ export function CoachBookingDialog({
                   >
                     <div className="font-semibold text-sm">{opt.label}</div>
                     <div className="text-muted-foreground text-xs">
-                      {formatCents(opt.rate as number)}
+                      {formatRentalUsd(opt.rate as number)}
                       {opt.value === "hourly" ? "/hr" : isMultiDay ? "/day" : ""}
                     </div>
                   </button>
@@ -207,7 +205,7 @@ export function CoachBookingDialog({
 
           {/* Hourly-only fields */}
           {sessionType === "hourly" && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="hours">Hours</Label>
                 <Input
@@ -256,17 +254,22 @@ export function CoachBookingDialog({
           </div>
 
           {/* Total */}
-          <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 p-3">
             <span className="text-sm">Estimated total</span>
-            <span className="font-bold text-lg">{formatCents(estimatedTotal)}</span>
+            <span className="font-bold text-lg">{formatRentalUsd(estimatedTotal)}</span>
           </div>
         </div>
 
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)} type="button" variant="outline">
+          <Button
+            className="min-h-11"
+            onClick={() => onOpenChange(false)}
+            type="button"
+            variant="outline"
+          >
             Cancel
           </Button>
-          <Button disabled={submitting} onClick={handleSubmit} type="button">
+          <Button className="min-h-11" disabled={submitting} onClick={handleSubmit} type="button">
             {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
             Send request
           </Button>

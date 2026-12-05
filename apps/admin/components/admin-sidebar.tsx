@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
-import { Sheet, SheetContent, SheetTitle } from "@workspace/ui/components/sheet"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet"
 import { cn } from "@workspace/ui/lib/utils"
 import {
   AlertTriangle,
@@ -60,8 +60,8 @@ function SidebarContent() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center border-b px-6">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-16 shrink-0 items-center border-b px-5 pr-12">
         <div className="flex items-center gap-2">
           <Image
             alt="Renegade Logo"
@@ -74,13 +74,17 @@ function SidebarContent() {
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-4">
+      <nav
+        aria-label="Admin navigation"
+        className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3"
+      >
         {navigation.map((item) => {
           const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`)
           return (
             <Link
+              aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 font-medium text-sm transition-colors",
+                "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 font-medium text-sm transition-colors focus-visible:outline-ring",
                 isActive
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -95,12 +99,12 @@ function SidebarContent() {
         })}
       </nav>
 
-      <div className="border-t p-4">
+      <div className="shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="w-full justify-start" variant="ghost">
+            <Button className="h-11 w-full min-w-0 justify-start" variant="ghost">
               <User className="mr-2 size-4" />
-              <span className="flex-1 text-left">
+              <span className="min-w-0 flex-1 truncate text-left">
                 {user?.firstName || user?.emailAddresses?.[0]?.emailAddress || "User"}
               </span>
             </Button>
@@ -112,7 +116,7 @@ function SidebarContent() {
                   ? `${user.firstName} ${user.lastName}`
                   : user?.firstName || "Admin User"}
               </p>
-              <p className="text-muted-foreground text-xs">
+              <p className="break-all text-muted-foreground text-xs">
                 {user?.emailAddresses?.[0]?.emailAddress}
               </p>
             </div>
@@ -139,8 +143,14 @@ export function AdminSidebar() {
   return (
     <>
       {/* Mobile header bar */}
-      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b bg-card px-4 md:hidden">
-        <Button onClick={() => setOpen(true)} size="icon" variant="ghost">
+      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b bg-card px-4 lg:hidden">
+        <Button
+          aria-expanded={open}
+          className="size-11"
+          onClick={() => setOpen(true)}
+          size="icon"
+          variant="ghost"
+        >
           <Menu className="size-5" />
           <span className="sr-only">Open menu</span>
         </Button>
@@ -156,14 +166,17 @@ export function AdminSidebar() {
 
       {/* Mobile sheet drawer */}
       <Sheet onOpenChange={setOpen} open={open}>
-        <SheetContent className="w-64 p-0" side="left">
+        <SheetContent className="h-dvh w-[min(20rem,100vw)] max-w-full p-0 sm:max-w-xs" side="left">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SheetDescription className="sr-only">
+            Manage reservations, users, listings and platform settings.
+          </SheetDescription>
           <SidebarContent />
         </SheetContent>
       </Sheet>
 
       {/* Desktop sidebar */}
-      <div className="hidden h-full w-64 flex-col border-r bg-card md:flex">
+      <div className="hidden h-full w-60 shrink-0 flex-col border-r bg-card lg:flex xl:w-64">
         <SidebarContent />
       </div>
     </>

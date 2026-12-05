@@ -135,7 +135,7 @@ export default function SafetyPage() {
 
   if (draft === undefined) {
     return (
-      <div className="container mx-auto max-w-2xl px-4 py-4 md:py-16">
+      <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -148,7 +148,7 @@ export default function SafetyPage() {
 
   if (!(draft?.vehicleData && draft?.address)) {
     return (
-      <div className="container mx-auto max-w-2xl px-4 py-4 md:py-16">
+      <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="mb-4 text-muted-foreground">Please complete the previous steps first.</p>
@@ -159,9 +159,9 @@ export default function SafetyPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-4 md:py-16">
+    <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-4 md:mb-8">
-        <h1 className="mb-2 font-bold text-3xl">Safety & Quality Standards</h1>
+        <h1 className="mb-2 break-words font-bold text-3xl">Safety & Quality Standards</h1>
         <p className="text-muted-foreground">
           Review and acknowledge our safety requirements and quality standards.
         </p>
@@ -241,7 +241,7 @@ export default function SafetyPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-4 pt-4">
+          <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
             <Button
               disabled={!(acknowledged && termsAccepted) || isSubmitting}
               onClick={handleSubmit}

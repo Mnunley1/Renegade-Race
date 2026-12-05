@@ -51,6 +51,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mock.push }),
 }))
 vi.mock("convex/react", () => ({
+  useConvex: () => ({ query: () => Promise.resolve(null) }),
   useMutation: () => mock.mutate,
   useAction: () => mock.createPaymentIntent,
   useQuery: (fn: Parameters<typeof getFunctionName>[0], args: unknown) => {
@@ -178,7 +179,8 @@ it("shows the same non-round multiday rental subtotal in request, trip, success,
   }
   mock.userId = "owner"
   render(<HostReservationsPage />)
-  expect(screen.getAllByText("$30.69")).toHaveLength(2)
+  expect(screen.getAllByText("$30.69")).toHaveLength(1)
+  expect(screen.getByText("Rental subtotal")).toBeInTheDocument()
   expect(screen.queryByText("$31")).toBeNull()
 })
 

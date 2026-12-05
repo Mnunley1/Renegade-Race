@@ -1,95 +1,44 @@
 "use client"
 
-import { useEffect, useState } from "react"
-
-const COOKIE_CONSENT_KEY = "cookie-consent"
-const COOKIE_CONSENT_VERSION = "1.0"
+import { useEffect, useState, useSyncExternalStore } from "react"
+import {
+  getCookieConsentSnapshot,
+  getServerCookieConsentSnapshot,
+  saveCookiePreferences,
+  subscribeCookieConsent,
+} from "@/lib/cookie-consent"
 
 export type CookieConsentStatus = "pending" | "accepted" | "rejected" | null
 
-interface CookieConsentData {
-  status: CookieConsentStatus
-  version: string
-  timestamp: number
-}
+const acceptCookies = () => saveCookiePreferences({ diagnostics: true, functional: true })
+const rejectCookies = () => saveCookiePreferences({ diagnostics: false, functional: false })
 
-/**
- * Hook to manage cookie consent state
- * Stores consent preference in localStorage
- */
 export function useCookieConsent() {
-  const [consentStatus, setConsentStatus] = useState<CookieConsentStatus>(null)
+  const snapshot = useSyncExternalStore(
+    subscribeCookieConsent,
+    getCookieConsentSnapshot,
+    getServerCookieConsentSnapshot
+  )
   const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    // Only run on client side
-    if (typeof window === "undefined") {
-      return
-    }
-
-    try {
-      const stored = localStorage.getItem(COOKIE_CONSENT_KEY)
-      if (stored) {
-        const data: CookieConsentData = JSON.parse(stored)
-        // Check if consent version matches (allows for future policy updates)
-        if (data.version === COOKIE_CONSENT_VERSION) {
-          setConsentStatus(data.status)
-        } else {
-          // Version mismatch - treat as pending (user needs to re-consent)
-          setConsentStatus("pending")
-        }
-      } else {
-        // No stored consent - user hasn't made a choice yet
-        setConsentStatus("pending")
-      }
-    } catch {
-      // If parsing fails, treat as pending
-      setConsentStatus("pending")
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  const acceptCookies = () => {
-    const data: CookieConsentData = {
-      status: "accepted",
-      version: COOKIE_CONSENT_VERSION,
-      timestamp: Date.now(),
-    }
-    try {
-      localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify(data))
-      setConsentStatus("accepted")
-    } catch {
-      // If localStorage fails, still update state (graceful degradation)
-      setConsentStatus("accepted")
-    }
-  }
-
-  const rejectCookies = () => {
-    const data: CookieConsentData = {
-      status: "rejected",
-      version: COOKIE_CONSENT_VERSION,
-      timestamp: Date.now(),
-    }
-    try {
-      localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify(data))
-      setConsentStatus("rejected")
-    } catch {
-      // If localStorage fails, still update state (graceful degradation)
-      setConsentStatus("rejected")
-    }
-  }
-
-  const hasConsented = consentStatus === "accepted"
-  const hasRejected = consentStatus === "rejected"
-  const needsConsent = consentStatus === "pending"
+  useEffect(() => setIsLoading(false), [])
+  const hasConsented = snapshot.status === "saved" && snapshot.preferences.diagnostics
+  const hasRejected =
+    snapshot.status === "saved" &&
+    !snapshot.preferences.diagnostics &&
+    !snapshot.preferences.functional
+  let consentStatus: CookieConsentStatus = "pending"
+  if (snapshot.status === "saved") consentStatus = hasConsented ? "accepted" : "rejected"
 
   return {
+    snapshot,
+    preferences: snapshot.preferences,
+    persisted: snapshot.persisted,
     consentStatus,
     isLoading,
     hasConsented,
     hasRejected,
-    needsConsent,
+    needsConsent: snapshot.status === "pending",
+    savePreferences: saveCookiePreferences,
     acceptCookies,
     rejectCookies,
   }

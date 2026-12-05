@@ -48,23 +48,23 @@ export function RentalPaymentSummary({
     return null
 
   return (
-    <dl className="space-y-1 text-sm">
-      <div className="flex justify-between gap-4">
+    <dl className="space-y-3 text-sm tabular-nums">
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1">
         <dt>Paid rental subtotal</dt>
         <dd>{formatRentalUsd(payment.amount)}</dd>
       </div>
-      <div className="flex justify-between gap-4">
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1">
         <dt>Card processing fee</dt>
         <dd>{formatRentalUsd(payment.processingFee ?? 0)}</dd>
       </div>
-      <div className="flex justify-between gap-4 font-medium">
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1 font-medium">
         <dt>Total charged</dt>
         <dd>
           {formatRentalUsd(payment.capturedAmount ?? payment.amount + (payment.processingFee ?? 0))}
         </dd>
       </div>
       {(payment.refundAmount ?? 0) > 0 && (
-        <div className="flex justify-between gap-4">
+        <div className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1">
           <dt>Total refunded</dt>
           <dd>{formatRentalUsd(payment.refundAmount ?? 0)}</dd>
         </div>

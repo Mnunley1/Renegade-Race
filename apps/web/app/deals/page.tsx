@@ -12,7 +12,7 @@ export default function DealsPage() {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <header className="mb-8 space-y-1">
-        <h1 className="font-bold text-2xl tracking-tight md:text-3xl">Deals</h1>
+        <h1 className="break-words font-bold text-2xl tracking-tight md:text-3xl">Deals</h1>
         <p className="text-muted-foreground text-sm">Send invoices, sign contracts, close deals.</p>
       </header>
 

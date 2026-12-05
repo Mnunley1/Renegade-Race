@@ -66,9 +66,11 @@ export default function HowItWorksPage() {
   ]
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-16 text-center">
-        <h1 className="mb-4 font-bold text-3xl md:text-4xl lg:text-5xl">How It Works</h1>
+        <h1 className="mb-4 break-words font-bold text-3xl md:text-4xl lg:text-5xl">
+          How It Works
+        </h1>
         <p className="mx-auto max-w-2xl text-muted-foreground text-xl">
           Whether you're looking to rent a track car or earn money by hosting your own, Renegade
           makes it simple and secure

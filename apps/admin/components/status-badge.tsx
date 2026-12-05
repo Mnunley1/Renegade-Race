@@ -66,7 +66,10 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   const displayStatus = status || "Unknown"
   const config = statusConfig[displayStatus] ?? { variant: "secondary" as const }
   return (
-    <Badge className={`${config.className ?? ""} ${className ?? ""}`} variant={config.variant}>
+    <Badge
+      className={`shrink-0 whitespace-nowrap ${config.className ?? ""} ${className ?? ""}`}
+      variant={config.variant}
+    >
       {displayStatus.replace(/_/g, " ")}
     </Badge>
   )

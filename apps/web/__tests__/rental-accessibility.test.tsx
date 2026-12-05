@@ -83,14 +83,14 @@ it("opens mobile filters with focus inside the drawer and returns focus on Escap
       vehicles={[]}
     />
   )
-  const trigger = screen.getByRole("button", { name: "Filters" })
+  const trigger = screen.getByRole("button", { name: "Search and filters" })
   await user.click(trigger)
-  const dialog = screen.getByRole("dialog", { name: "Filters" })
+  const dialog = screen.getByRole("dialog", { name: "Search and filters" })
   expect(dialog).toHaveAccessibleDescription(
-    "Refine listings by price, track and vehicle requirements."
+    "Search vehicles and adjust filters. Changes update results immediately."
   )
   await waitFor(() =>
-    expect(within(dialog).getByRole("heading", { name: "Filters" })).toHaveFocus()
+    expect(within(dialog).getByRole("heading", { name: "Search and filters" })).toHaveFocus()
   )
   await user.keyboard("{Escape}")
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())

@@ -127,7 +127,7 @@ export default function ConversationPage() {
         title="Conversation"
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         {/* Left Column: Message Thread + Reply */}
         <div className="space-y-4">
           {/* Messages */}
@@ -138,7 +138,7 @@ export default function ConversationPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="max-h-[600px] space-y-4 overflow-y-auto p-4">
+              <div className="max-h-[min(600px,60dvh)] space-y-4 overflow-y-auto overscroll-contain p-4">
                 {messages.length === 0 ? (
                   <div className="py-12 text-center text-muted-foreground">
                     <MessageSquare className="mx-auto mb-2 h-8 w-8" />
@@ -159,8 +159,8 @@ export default function ConversationPage() {
                         }`}
                         key={msg._id}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <UserAvatar email={msg.sender.email} name={msg.sender.name} size="sm" />
                             {isSystem && (
                               <Badge className="bg-blue-600 text-xs" variant="default">
@@ -173,7 +173,7 @@ export default function ConversationPage() {
                               </Badge>
                             )}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <span className="text-muted-foreground text-xs">
                               {new Date(msg.createdAt).toLocaleString("en-US", {
                                 month: "short",
@@ -183,7 +183,8 @@ export default function ConversationPage() {
                               })}
                             </span>
                             <Button
-                              className="h-6 w-6 p-0 opacity-0 transition-opacity group-hover:opacity-100"
+                              aria-label="Delete message"
+                              className="size-11 shrink-0 p-0"
                               onClick={() => setDeleteMessageId(msg._id)}
                               size="sm"
                               variant="ghost"
@@ -192,7 +193,9 @@ export default function ConversationPage() {
                             </Button>
                           </div>
                         </div>
-                        <p className="mt-2 whitespace-pre-wrap text-sm">{msg.content}</p>
+                        <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                          {msg.content}
+                        </p>
                       </div>
                     )
                   })
@@ -312,7 +315,7 @@ export default function ConversationPage() {
                 <CardTitle className="text-base">Vehicle</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Car className="h-4 w-4 text-muted-foreground" />
                   <span className="font-medium text-sm">
                     {vehicle.year} {vehicle.make} {vehicle.model}

@@ -213,7 +213,7 @@ function DashboardStatCard({
   trend,
 }: DashboardStatCardProps) {
   return (
-    <Card className="group overflow-hidden transition-all duration-200 hover:shadow-md">
+    <Card className="group overflow-hidden transition-all duration-200 hover:border-primary/30">
       <CardContent className="p-5">
         <div className="flex items-start justify-between">
           <p className="font-medium text-muted-foreground text-sm">{title}</p>
@@ -221,7 +221,7 @@ function DashboardStatCard({
             <span className={iconColor}>{icon}</span>
           </div>
         </div>
-        <p className="mt-3 font-bold text-2xl tracking-tight">{value}</p>
+        <p className="mt-3 font-bold text-2xl tabular-nums tracking-tight">{value}</p>
         <p className="mt-1 text-muted-foreground text-xs">{description}</p>
         {trend && (
           <div className="mt-1.5 flex items-center gap-1 font-medium text-emerald-600 text-xs dark:text-emerald-400">
@@ -292,10 +292,12 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* Welcome header */}
-      <div className="rounded-xl border border-border bg-gradient-to-br from-card via-card to-muted/40 p-6">
+      <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="font-bold text-2xl tracking-tight md:text-3xl">Welcome back</h1>
+            <h1 className="font-bold text-2xl tabular-nums tracking-tight md:text-3xl">
+              Welcome back
+            </h1>
             <p className="mt-1 text-muted-foreground">{formatDate(today)}</p>
           </div>
           {alertsNeedingAttention > 0 && (

@@ -94,7 +94,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
 
   if (completion === undefined) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
@@ -111,7 +111,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
 
   if (!(vehicle && reservation)) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="p-12 text-center">
             <p className="text-muted-foreground">Vehicle or reservation not found</p>
@@ -127,7 +127,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
 
   if (!renterReturnForm) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-6">
           <Link href="/host/reservations">
             <Button className="mb-6" variant="outline">
@@ -153,7 +153,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
 
   if (isAlreadyReviewed) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-6">
           <Link href="/host/reservations">
             <Button className="mb-6" variant="outline">
@@ -189,7 +189,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
   }
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
         <Link href="/host/reservations">
           <Button size="sm" variant="ghost">
@@ -200,7 +200,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
       </div>
 
       <div className="mb-8">
-        <h1 className="mb-2 font-bold text-3xl">Review Return</h1>
+        <h1 className="mb-2 break-words font-bold text-3xl">Review Return</h1>
         <p className="text-muted-foreground">
           Review the return form submitted by {renter?.name || "the renter"} for {vehicleName}
         </p>

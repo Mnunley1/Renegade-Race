@@ -109,7 +109,9 @@ function VerifyEmailPageContent() {
   return (
     <div className="space-y-3 sm:space-y-4">
       <div className="text-center">
-        <h1 className="mb-1 font-bold text-2xl sm:mb-2 sm:text-3xl">Verify Your Email</h1>
+        <h1 className="mb-1 break-words font-bold text-2xl sm:mb-2 sm:text-3xl">
+          Verify Your Email
+        </h1>
         <p className="text-muted-foreground text-xs sm:text-sm">
           We sent a verification code to <br />
           <span className="font-medium text-foreground">{signUp.emailAddress || "your email"}</span>

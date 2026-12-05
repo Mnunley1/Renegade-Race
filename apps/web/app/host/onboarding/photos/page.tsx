@@ -123,9 +123,9 @@ export default function PhotosPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-4 md:py-16">
+    <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-4 md:mb-8">
-        <h1 className="mb-2 font-bold text-3xl">Vehicle Photos</h1>
+        <h1 className="mb-2 break-words font-bold text-3xl">Vehicle Photos</h1>
         <p className="text-muted-foreground">
           {photosRequired
             ? "Upload photos of your vehicle. At least one photo is required."
@@ -195,7 +195,7 @@ export default function PhotosPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-4 pt-4">
+          <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
             <Button
               disabled={(photosRequired && images.length === 0) || isSubmitting}
               onClick={handleContinue}

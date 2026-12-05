@@ -144,6 +144,7 @@ function VehiclesPageContent() {
       : undefined
   )
   const [datePickerOpen, setDatePickerOpen] = useState(false)
+  const [searchDrawerOpen, setSearchDrawerOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
 
   // Location state
@@ -890,28 +891,33 @@ function VehiclesPageContent() {
 
   const datesSelected = Boolean(selectedDates.start && selectedDates.end)
 
+  const searchProps = {
+    actions: filterActions,
+    activeFiltersCount,
+    datePickerOpen,
+    dateRange,
+    filters: filterState,
+    geocodeZipCode,
+    getCurrentLocation,
+    isGeocodingZip,
+    isGettingLocation,
+    isMobile,
+    locationError,
+    searchSuggestions,
+    setDatePickerOpen,
+    tracks,
+  }
+
   return (
     <div className="min-h-screen bg-background">
-      <SearchHero
-        actions={filterActions}
-        activeFiltersCount={activeFiltersCount}
-        datePickerOpen={datePickerOpen}
-        dateRange={dateRange}
-        filters={filterState}
-        geocodeZipCode={geocodeZipCode}
-        getCurrentLocation={getCurrentLocation}
-        isGeocodingZip={isGeocodingZip}
-        isGettingLocation={isGettingLocation}
-        isMobile={isMobile}
-        locationError={locationError}
-        searchSuggestions={searchSuggestions}
-        setDatePickerOpen={setDatePickerOpen}
-        tracks={tracks}
-      />
+      <h1 className="sr-only">Track car rentals</h1>
+      <div className="hidden xl:block">
+        <SearchHero {...searchProps} datePickerOpen={datePickerOpen && !searchDrawerOpen} />
+      </div>
 
       {/* Active Filter Badges below hero */}
       {activeFiltersCount > 0 && (
-        <div className="container mx-auto px-4 pt-4 sm:px-6">
+        <div className="container mx-auto hidden px-4 pt-4 sm:px-6 xl:block">
           <ActiveFilterBadges
             actions={filterActions}
             activeFiltersCount={activeFiltersCount}
@@ -922,10 +928,10 @@ function VehiclesPageContent() {
       )}
 
       <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8">
-        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
+        <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[280px_minmax(0,1fr)] xl:gap-8">
           {/* Filters Sidebar - Desktop */}
-          <aside className="hidden lg:block">
-            <div className="sticky top-52">
+          <aside className="hidden xl:block">
+            <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain">
               <FilterPanel
                 actions={filterActions}
                 activeFiltersCount={activeFiltersCount}
@@ -959,6 +965,11 @@ function VehiclesPageContent() {
                   filteredCount={filteredVehicles.length}
                   filters={filterState}
                   isLoading={isLoading}
+                  onOpenChange={(open) => {
+                    setSearchDrawerOpen(open)
+                    if (!open) setDatePickerOpen(false)
+                  }}
+                  searchControls={<SearchHero {...searchProps} embedded />}
                   tracks={tracks}
                   vehicles={vehicles}
                 />

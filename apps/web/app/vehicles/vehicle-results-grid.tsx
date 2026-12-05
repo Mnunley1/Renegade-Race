@@ -62,7 +62,7 @@ export function VehicleResultsGrid({
   mobileFilters,
 }: VehicleResultsGridProps) {
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       {/* Results Summary Bar */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <p className="text-muted-foreground text-sm sm:text-base" role="status">
@@ -78,12 +78,14 @@ export function VehicleResultsGrid({
           )}
         </p>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          {mobileFilters && <div className="lg:hidden">{mobileFilters}</div>}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {mobileFilters && (
+            <div className="min-w-0 flex-1 sm:flex-none xl:hidden">{mobileFilters}</div>
+          )}
           <Select onValueChange={setSortBy} value={sortBy}>
             <SelectTrigger
               aria-label="Sort vehicles"
-              className="h-9 w-[140px] text-sm sm:h-10 sm:w-[180px]"
+              className="h-11 w-[140px] min-w-0 text-sm sm:w-[180px]"
             >
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
@@ -123,12 +125,14 @@ export function VehicleResultsGrid({
         <div
           className={cn(
             "grid gap-4 sm:gap-6",
-            viewMode === "grid" ? "auto-rows-fr grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
+            viewMode === "grid"
+              ? "auto-rows-fr grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3"
+              : "grid-cols-1"
           )}
         >
           {Array.from({ length: itemsPerPage }).map((_, index) => (
-            <Card className="overflow-hidden" key={`skeleton-${index}`}>
-              <Skeleton className="h-48 w-full sm:h-64" />
+            <Card className="gap-0 overflow-hidden p-0" key={`skeleton-${index}`}>
+              <Skeleton className="aspect-[16/10] w-full rounded-none" />
               <CardContent className="p-4 sm:p-6">
                 <Skeleton className="mb-3 h-5 w-3/4 sm:h-6" />
                 <Skeleton className="mb-4 h-4 w-1/2" />
@@ -228,12 +232,13 @@ export function VehicleResultsGrid({
               className={cn(
                 "grid gap-4 sm:gap-6",
                 viewMode === "grid"
-                  ? "auto-rows-fr grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+                  ? "auto-rows-fr grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3"
                   : "grid-cols-1"
               )}
             >
               {paginatedVehicles.map((vehicle) => (
                 <VehicleCard
+                  appearance="rental"
                   bookingCount={vehicle.bookingCount}
                   datesSelected={datesSelected}
                   drivetrain={vehicle.drivetrain}

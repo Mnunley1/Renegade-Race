@@ -189,7 +189,7 @@ function DriverDetailContent({
 
   if (driverProfile === undefined) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <Skeleton className="mb-6 h-10 w-40" />
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
@@ -237,7 +237,7 @@ function DriverDetailContent({
 
   if (driverProfile === null) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <nav className="mb-3 flex items-center gap-1.5 text-sm">
           <Link
             className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -266,7 +266,7 @@ function DriverDetailContent({
   const isHidden = !driverProfile.isActive
   if (isHidden && !isOwner) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <nav className="mb-3 flex items-center gap-1.5 text-sm">
           <Link
             className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -338,7 +338,7 @@ function DriverDetailContent({
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 pb-20 lg:pb-8">
+    <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 pb-28 sm:px-6 sm:py-8 lg:pb-8">
       <nav className="mb-4 flex items-center gap-1.5 text-sm">
         <Link
           className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -800,7 +800,7 @@ function DriverDetailContent({
 
       {/* Mobile sticky CTA */}
       {!isOwner && (
-        <div className="fixed right-0 bottom-0 left-0 border-t bg-background p-4 lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
           {hasAcceptedConnection ? (
             <Button
               className="w-full"

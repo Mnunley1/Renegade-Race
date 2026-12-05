@@ -13,7 +13,7 @@ import {
 import { cn } from "@workspace/ui/lib/utils"
 import { useMutation, useQuery } from "convex/react"
 import type { LucideIcon } from "lucide-react"
-import { Car, Cog, Gauge, Heart, LogIn, MapPin, Star, UserPlus } from "lucide-react"
+import { ArrowUpRight, Car, Cog, Gauge, Heart, LogIn, MapPin, Star, UserPlus } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import type { ComponentProps } from "react"
@@ -48,6 +48,7 @@ interface VehicleCardProps extends ComponentProps<"div"> {
   bookingCount?: number
   hostStripeReady?: boolean
   layout?: "grid" | "list"
+  appearance?: "default" | "rental"
 }
 
 export function VehicleCard({
@@ -70,9 +71,11 @@ export function VehicleCard({
   bookingCount,
   hostStripeReady,
   layout = "grid",
+  appearance = "default",
   className,
   ...props
 }: VehicleCardProps) {
+  const rental = appearance === "rental"
   const { isSignedIn, user } = useUser()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -139,71 +142,66 @@ export function VehicleCard({
 
   const weekendPrice = Math.round(pricePerDay * 2.5)
 
-  // Performance spec strip (Turo-style icon + value units)
+  // Keep specification values identical in both card appearances.
   const specs: { icon: LucideIcon; label: string }[] = []
   if (horsepower && horsepower > 0) specs.push({ icon: Gauge, label: `${horsepower} HP` })
   if (transmission) specs.push({ icon: Cog, label: transmission })
   if (drivetrain) specs.push({ icon: Car, label: drivetrain })
 
-  // Shared image block (photo + gradients + badges + favorite)
+  const favoriteButton = (
+    <Button
+      aria-label={`${isFavorite === true ? "Remove" : "Add"} ${formatVehicleTitle({ year, make, model })} ${isFavorite === true ? "from" : "to"} favorites`}
+      aria-pressed={isFavorite === true}
+      className="absolute top-3 right-3 z-40 size-11 rounded-full border bg-background text-foreground transition-colors hover:bg-muted"
+      onClick={handleFavoriteClick}
+      size="icon"
+      variant="ghost"
+    >
+      <Heart
+        className={cn(
+          "size-5 transition-all",
+          isFavorite === true ? "scale-110 fill-red-500 text-red-500" : "text-foreground"
+        )}
+      />
+    </Button>
+  )
+
+  // Rental cards keep the favorite button outside the navigation link.
   const mediaInner = (
     <>
       {imageKey || image ? (
         <Image
           alt={formatVehicleTitle({ year, make, model })}
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          className="object-cover"
+          fallback={rental ? <span className="text-sm">Photo not available</span> : undefined}
           fill
           quality={80}
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          sizes={
+            rental
+              ? "(max-width: 639px) 100vw, (max-width: 1535px) 50vw, 33vw"
+              : "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          }
           src={r2Url(imageKey) ?? image}
         />
       ) : (
-        <div className="flex h-full items-center justify-center bg-muted">
-          <Car className="size-16 text-muted-foreground/50" />
+        <div className="flex h-full flex-col items-center justify-center gap-3 bg-muted">
+          <Car
+            aria-hidden="true"
+            className={cn("text-muted-foreground/50", rental ? "size-12" : "size-16")}
+          />
+          {rental && <span className="text-muted-foreground text-sm">Photo not available</span>}
         </div>
       )}
 
-      {/* Legibility gradients */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/50 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-
-      {/* Top Badges */}
-      <div className="absolute top-3 right-14 left-3 z-10 flex flex-wrap gap-2">
-        {track && (
-          <Badge className="border border-white/15 bg-black/55 text-white text-xs backdrop-blur-md hover:bg-black/55">
-            {track}
-          </Badge>
-        )}
-        {hostStripeReady !== undefined && (
-          <Badge className="border border-white/15 bg-black/55 text-white text-xs backdrop-blur-md hover:bg-black/55">
-            {requestState.label}
-          </Badge>
-        )}
-        {bookingCount !== undefined && bookingCount > 0 && (
-          <Badge className="border border-white/15 bg-amber-600/90 text-white text-xs backdrop-blur-md hover:bg-amber-600/90">
-            Booked {bookingCount}x
-          </Badge>
-        )}
-      </div>
-
-      {/* Favorite Button */}
-      <Button
-        aria-label={`${isFavorite === true ? "Remove" : "Add"} ${formatVehicleTitle({ year, make, model })} ${isFavorite === true ? "from" : "to"} favorites`}
-        aria-pressed={isFavorite === true}
-        className="absolute top-3 right-3 z-40 size-9 rounded-full border border-white/20 bg-black/30 backdrop-blur-md transition-colors hover:bg-black/50"
-        onClick={handleFavoriteClick}
-        size="icon"
-        variant="ghost"
-      >
-        <Heart
-          className={cn(
-            "size-5 transition-all",
-            isFavorite === true
-              ? "scale-110 fill-red-500 text-red-500"
-              : "text-white group-hover:text-red-400"
-          )}
-        />
-      </Button>
+      {rental && hostStripeReady !== undefined && (
+        <Badge
+          className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] whitespace-normal rounded-md border bg-background px-2.5 py-1 text-foreground"
+          variant="outline"
+        >
+          {requestState.label}
+        </Badge>
+      )}
+      {!rental && favoriteButton}
     </>
   )
 
@@ -222,122 +220,124 @@ export function VehicleCard({
   // Shared spec items
   const specItems = specs.map((spec, i) => (
     <div
-      className={cn("flex items-center gap-1.5", i > 0 && "border-border border-l pl-3")}
+      className={cn("flex min-w-0 items-center gap-1.5", i > 0 && "border-border border-l pl-3")}
       key={spec.label}
     >
-      <spec.icon className="size-4 shrink-0 text-primary/70" />
-      <span className="font-medium text-foreground text-xs">{spec.label}</span>
+      {!rental && <spec.icon aria-hidden="true" className="size-4 shrink-0 text-primary/70" />}
+      <span className="break-words font-medium text-foreground text-xs">{spec.label}</span>
     </div>
   ))
 
-  const detailsLink = (
-    <Link
-      aria-label={`View ${formatVehicleTitle({ year, make, model })}`}
-      className="absolute inset-0 z-30 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      href={vehicleUrl}
-    />
+  const listingBadges = rental ? (
+    <div className="space-y-1 text-muted-foreground text-sm">
+      {track && <p className="break-words text-foreground">{track}</p>}
+      {bookingCount !== undefined && bookingCount > 0 && <p>Booked {bookingCount}x</p>}
+    </div>
+  ) : (
+    <div className="flex flex-wrap gap-2">
+      {track && (
+        <Badge className="max-w-full whitespace-normal" variant="secondary">
+          {track}
+        </Badge>
+      )}
+      {hostStripeReady !== undefined && (
+        <Badge className="max-w-full whitespace-normal" variant="outline">
+          {requestState.label}
+        </Badge>
+      )}
+      {bookingCount !== undefined && bookingCount > 0 && (
+        <Badge variant="secondary">Booked {bookingCount}x</Badge>
+      )}
+    </div>
   )
 
-  const cardBody =
-    layout === "list" ? (
-      <Card
+  const cardBody = (
+    <Card
+      className={cn(
+        "group relative flex h-full min-w-0 cursor-pointer flex-col gap-0 overflow-hidden border bg-card p-0 shadow-none transition-colors hover:border-primary/50",
+        rental && "rounded-xl",
+        layout === "list" && "sm:flex-row",
+        className
+      )}
+      {...props}
+    >
+      <div
         className={cn(
-          "group relative flex cursor-pointer flex-col overflow-hidden border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_16px_32px_-12px_rgba(0,0,0,0.3)] sm:flex-row",
-          className
+          "relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted",
+          rental && "aspect-[16/10]",
+          layout === "list" && "sm:aspect-auto sm:w-56 lg:w-64"
         )}
-        {...props}
       >
-        {detailsLink}
-        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted sm:aspect-auto sm:w-56 lg:w-64">
-          {mediaInner}
-        </div>
-        <CardContent className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:p-5">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="line-clamp-2 min-w-0 break-words font-semibold text-base tracking-tight transition-colors group-hover:text-primary sm:line-clamp-1 sm:text-lg">
-                {formatVehicleTitle({ year, make, model })}
-              </h3>
-              {ratingEl}
-            </div>
-            {location && (
-              <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                <MapPin className="size-3.5 shrink-0" />
-                <span className="truncate text-sm">{location}</span>
-              </div>
+        {mediaInner}
+      </div>
+      <CardContent
+        className={cn("flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5", rental && "gap-3")}
+      >
+        <div>
+          <div
+            className={cn(
+              "flex items-start justify-between gap-3",
+              rental && layout === "list" && "sm:pr-12"
             )}
-          </div>
-          <div className="flex flex-col items-stretch gap-4 border-t pt-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-            <div className="flex flex-wrap items-center gap-3">{specItems}</div>
-            <div className="shrink-0 text-right">
-              <div className="flex items-baseline justify-end gap-1">
-                <span className="font-bold text-xl tracking-tight">
-                  {formatRentalUsd(pricePerDay)}
-                </span>
-                <span className="text-muted-foreground text-sm">/day</span>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                Est. weekend {formatRentalUsd(weekendPrice)}
-              </p>
-              <p className="mt-2 font-medium text-primary text-sm">View details</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    ) : (
-      <Card
-        className={cn(
-          "group relative flex h-full cursor-pointer flex-col overflow-hidden border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/50 hover:shadow-[0_20px_40px_-12px_rgba(0,0,0,0.35)]",
-          className
-        )}
-        {...props}
-      >
-        {detailsLink}
-        {/* Racing-stripe accent — sweeps in on hover */}
-        <div className="absolute top-0 right-0 left-0 z-20 h-1 origin-left scale-x-0 bg-gradient-to-r from-primary to-primary/40 transition-transform duration-300 group-hover:scale-x-100" />
-
-        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted">
-          {mediaInner}
-          {/* Price Tag */}
-          <div className="absolute right-3 bottom-3 left-3 z-20 flex items-end justify-between">
-            <div className="flex items-baseline gap-1.5 rounded-lg border border-white/10 bg-black/55 px-3 py-2 backdrop-blur-md">
-              <span className="font-bold text-lg text-white tracking-tight">
-                {formatRentalUsd(pricePerDay)}
-              </span>
-              <span className="text-white/70 text-xs">/day</span>
-              <span className="text-white/40 text-xs">
-                · Est. weekend {formatRentalUsd(weekendPrice)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Content Section */}
-        <CardContent className="flex flex-1 flex-col p-5">
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="line-clamp-2 font-semibold text-base leading-snug tracking-tight transition-colors group-hover:text-primary sm:text-lg">
+          >
+            <h3
+              className={cn(
+                "min-w-0 text-balance break-words font-semibold text-base leading-snug tracking-tight group-hover:text-primary sm:text-lg",
+                rental && "text-lg sm:text-xl"
+              )}
+            >
               {formatVehicleTitle({ year, make, model })}
             </h3>
             {ratingEl}
           </div>
-
           {location && (
-            <div className="mt-2 flex min-w-0 items-center gap-1.5 text-muted-foreground">
-              <MapPin className="size-3.5 shrink-0" />
-              <span className="truncate text-sm">{location}</span>
+            <div className="mt-2 flex min-w-0 items-start gap-1.5 text-muted-foreground">
+              <MapPin className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words text-sm">{location}</span>
             </div>
           )}
-
-          {specs.length > 0 && (
-            <div className="mt-auto flex items-center gap-3 border-t pt-3.5">{specItems}</div>
+        </div>
+        {listingBadges}
+        {specs.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{specItems}</div>
+        )}
+        <div
+          className={cn(
+            "mt-auto flex flex-wrap items-end justify-between gap-3 border-t pt-4",
+            rental && "-mx-4 -mb-4 bg-muted/30 px-4 pb-4 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5"
           )}
-          <p className="mt-3 font-medium text-primary text-sm">View details</p>
-        </CardContent>
-      </Card>
-    )
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-1">
+              <span className={cn("font-semibold text-xl tracking-tight", rental && "text-2xl")}>
+                {formatRentalUsd(pricePerDay)}
+              </span>
+              <span className="text-muted-foreground text-sm">/day</span>
+            </div>
+            <p className="mt-1 text-muted-foreground text-xs">
+              Est. weekend {formatRentalUsd(weekendPrice)}
+            </p>
+          </div>
+          <span className="flex items-center gap-1.5 font-medium text-primary text-sm">
+            View details
+            {rental && <ArrowUpRight aria-hidden="true" className="size-4" />}
+          </span>
+        </div>
+      </CardContent>
+    </Card>
+  )
 
   return (
     <>
-      {cardBody}
+      <div className={cn("relative min-w-0", layout === "grid" && "h-full")}>
+        <Link
+          aria-label={`View ${formatVehicleTitle({ year, make, model })}`}
+          className="absolute inset-0 z-30 rounded-xl focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+          href={vehicleUrl}
+        />
+        {cardBody}
+        {rental && favoriteButton}
+      </div>
 
       {/* Login Dialog - Outside Link to fix nesting bug */}
       <Dialog onOpenChange={setShowLoginDialog} open={showLoginDialog}>
@@ -352,7 +352,7 @@ export function VehicleCard({
             <CardContent className="p-8">
               <div className="mb-6 text-center">
                 <div className="mb-4 flex items-center justify-center gap-2">
-                  <Car className="size-8 text-[#EF1C25]" />
+                  <Car className="size-8 text-primary" />
                   <span className="font-bold text-2xl text-foreground">Renegade Rentals</span>
                 </div>
                 <DialogTitle className="mb-2 font-bold text-2xl text-foreground">
@@ -364,11 +364,7 @@ export function VehicleCard({
               </div>
 
               <div className="space-y-3">
-                <Button
-                  className="w-full bg-[#EF1C25] text-white hover:bg-[#EF1C25]/90"
-                  onClick={handleLogin}
-                  size="lg"
-                >
+                <Button className="w-full" onClick={handleLogin} size="lg">
                   <LogIn className="mr-2 size-4" />
                   Sign In
                 </Button>

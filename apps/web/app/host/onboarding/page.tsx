@@ -43,7 +43,7 @@ export default function HostOnboardingPage() {
 
   if (onboardingStatus === undefined || draft === undefined) {
     return (
-      <div className="container mx-auto max-w-2xl px-4 py-16">
+      <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />

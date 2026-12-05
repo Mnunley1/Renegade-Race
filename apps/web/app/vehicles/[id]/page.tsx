@@ -1,10 +1,10 @@
 "use client"
 
 import { useUser } from "@clerk/nextjs"
+import { getRentalCancellationPolicy } from "@renegade/backend/convex/rentalCancellationPolicy"
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
-import { CancellationPolicy } from "@workspace/ui/components/cancellation-policy"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import {
   Dialog,
@@ -22,35 +22,34 @@ import {
 import { cn } from "@workspace/ui/lib/utils"
 import { useMutation, useQuery } from "convex/react"
 import {
-  AlertTriangle,
+  ArrowLeft,
   Car,
   Check,
   Clock,
-  DollarSign,
   Edit,
-  Gauge,
   Heart,
   LogIn,
   MapPin,
   MessageSquare,
-  Package,
-  Route,
   Share2,
   Shield,
   Star,
   Timer,
   Truck,
   UserPlus,
-  Zap,
 } from "lucide-react"
 import Head from "next/head"
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
+import { VehicleCancellationPolicy } from "@/components/vehicle-cancellation-policy"
 import { VehicleGallery } from "@/components/vehicle-gallery"
+import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
+import { useCookieConsent } from "@/hooks/useCookieConsent"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
+import { formatDateForDisplay, inclusiveRentalDays, isValidRentalDuration } from "@/lib/date-utils"
 import { handleErrorWithContext } from "@/lib/error-handler"
 import { r2Url } from "@/lib/r2-url"
 import { formatRentalUsd } from "@/lib/rental-checkout"
@@ -155,43 +154,6 @@ type ReviewStats = {
 
 // ─── Sub-components ─────────────────────────────────────────────────────
 
-function SpecCard({
-  icon: Icon,
-  label,
-  value,
-  accent = false,
-}: {
-  icon: React.ElementType
-  label: string
-  value: string
-  accent?: boolean
-}) {
-  return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-xl border p-5",
-        "transition-colors hover:border-primary/30",
-        accent ? "border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10" : "bg-card"
-      )}
-    >
-      <div className="mb-3 flex items-center gap-2">
-        <div
-          className={cn(
-            "flex size-9 items-center justify-center rounded-lg",
-            accent ? "bg-primary/15" : "bg-muted"
-          )}
-        >
-          <Icon className={cn("size-5", accent ? "text-primary" : "text-muted-foreground")} />
-        </div>
-        <p className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
-          {label}
-        </p>
-      </div>
-      <p className={cn("font-bold text-2xl tracking-tight", accent && "text-primary")}>{value}</p>
-    </div>
-  )
-}
-
 function RatingBreakdown({ stats }: { stats: ReviewStats }) {
   return (
     <div className="space-y-2">
@@ -229,6 +191,9 @@ function VehicleDetailsPageContent() {
   const [isCreatingConversation, setIsCreatingConversation] = useState(false)
   const [reviewSort, setReviewSort] = useState<"newest" | "highest" | "lowest">("newest")
   const hasTrackedView = useRef(false)
+  const recordedRecentVehicle = useRef<string | null>(null)
+  const { addItem } = useRecentlyViewed()
+  const { preferences, isLoading: consentLoading } = useCookieConsent()
 
   // Get date range from URL params
   const startDate = searchParams.get("startDate")
@@ -361,6 +326,53 @@ function VehicleDetailsPageContent() {
     }
   }
 
+  const publicVehicleId =
+    vehicle?.isActive &&
+    vehicle.deletedAt === undefined &&
+    vehicle.isSuspended !== true &&
+    vehicle._id === id
+      ? vehicle._id
+      : null
+  const recentVehicleName = vehicle ? formatVehicleTitle(vehicle) : ""
+  const recentVehicleRate = vehicle?.dailyRate
+  const recentImageKey = vehicle?.images
+    ?.filter((image) => image.r2Key?.trim())
+    .slice()
+    .sort(
+      (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER)
+    )[0]?.r2Key
+
+  // Record a public listing once per visit, including when the user opts in while viewing it.
+  useEffect(() => {
+    if (consentLoading || !preferences.functional) {
+      recordedRecentVehicle.current = null
+      return
+    }
+    if (
+      !publicVehicleId ||
+      recentVehicleRate === undefined ||
+      recordedRecentVehicle.current === publicVehicleId
+    ) {
+      return
+    }
+    recordedRecentVehicle.current = publicVehicleId
+    addItem({
+      id: publicVehicleId,
+      name: recentVehicleName,
+      image: "",
+      imageKey: recentImageKey,
+      pricePerDay: recentVehicleRate,
+    })
+  }, [
+    consentLoading,
+    preferences.functional,
+    publicVehicleId,
+    recentVehicleName,
+    recentVehicleRate,
+    recentImageKey,
+    addItem,
+  ])
+
   // Track view on load
   useEffect(() => {
     if (!hasTrackedView.current && vehicle && vehicle.isActive && id) {
@@ -477,13 +489,45 @@ function VehicleDetailsPageContent() {
 
   const vehicleTitle = formatVehicleTitle(vehicle)
 
-  const hasSpecs =
-    vehicle.horsepower ||
-    vehicle.transmission ||
-    vehicle.drivetrain ||
-    vehicle.engineType ||
-    vehicle.mileage ||
-    vehicle.tireType
+  const primarySpecs = [
+    {
+      label: "Horsepower",
+      value: vehicle.horsepower ? `${vehicle.horsepower.toLocaleString()} hp` : null,
+    },
+    { label: "Transmission", value: vehicle.transmission },
+    { label: "Drivetrain", value: vehicle.drivetrain },
+  ].filter((spec) => Boolean(spec.value))
+  const detailedSpecs = [
+    { label: "Engine", value: vehicle.engineType },
+    { label: "Tires", value: vehicle.tireType },
+    { label: "Mileage", value: vehicle.mileage ? `${vehicle.mileage.toLocaleString()} mi` : null },
+  ].filter((spec) => Boolean(spec.value))
+  const rentalDays = startDate && endDate ? inclusiveRentalDays(startDate, endDate) : 0
+  const hasSelectedDates = isValidRentalDuration(rentalDays)
+  const selectedDateLabel =
+    hasSelectedDates && startDate && endDate
+      ? `${formatDateForDisplay(startDate)} – ${formatDateForDisplay(endDate)}`
+      : "Choose dates in the next step"
+  const cancellation = getRentalCancellationPolicy(vehicle.cancellationPolicy)
+
+  const hostDetails = (
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar className="size-12 shrink-0">
+        <AvatarImage src={host.avatar} />
+        <AvatarFallback>{host.name[0]?.toUpperCase() || "U"}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0">
+        <p className="text-muted-foreground text-xs">Hosted by</p>
+        <p className="break-words font-semibold">{host.name}</p>
+        <p className="text-muted-foreground text-xs">
+          {host.memberSince && `Member since ${host.memberSince}`}
+          {host.memberSince && host.tripsCompleted > 0 && " · "}
+          {host.tripsCompleted > 0 && `${host.tripsCompleted} trips`}
+          {!host.memberSince && host.tripsCompleted === 0 && "New member"}
+        </p>
+      </div>
+    </div>
+  )
 
   const hasAddOns = vehicle.addOns && vehicle.addOns.length > 0
 
@@ -491,18 +535,13 @@ function VehicleDetailsPageContent() {
     vehicle.experienceLevel ||
     vehicle.minTripDuration ||
     vehicle.maxTripDuration ||
-    vehicle.advanceNotice
+    vehicle.advanceNotice ||
+    vehicle.deliveryAvailable
 
   const experienceLevelLabel: Record<string, string> = {
     beginner: "Beginner Friendly",
     intermediate: "Intermediate",
     advanced: "Advanced / Pro",
-  }
-
-  const cancellationLabels: Record<string, string> = {
-    flexible: "Flexible",
-    moderate: "Moderate",
-    strict: "Strict",
   }
 
   // JSON-LD
@@ -524,7 +563,7 @@ function VehicleDetailsPageContent() {
       <Head>
         <link href={`https://renegaderace.com/vehicles/${id}`} rel="canonical" />
       </Head>
-      <div className="container mx-auto max-w-7xl px-4 py-6">
+      <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {isArchived && (
           <div className="mb-6 rounded-lg border bg-muted p-4" role="status">
             <p className="font-semibold">Archived listing</p>
@@ -542,11 +581,19 @@ function VehicleDetailsPageContent() {
           type="application/ld+json"
         />
 
+        <Link
+          className="mb-5 inline-flex min-h-11 items-center gap-2 text-muted-foreground text-sm hover:text-foreground"
+          href="/vehicles"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Back to rentals
+        </Link>
+
         {/* ── Header ──────────────────────────────────────────── */}
-        <div className="mb-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <h1 className="mb-2 break-words font-bold text-3xl tracking-tight md:text-4xl">
+        <div className="mb-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 basis-56">
+              <h1 className="mb-3 break-words font-bold text-2xl leading-tight tracking-tight sm:text-3xl lg:text-4xl">
                 {vehicleTitle}
               </h1>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -609,66 +656,81 @@ function VehicleDetailsPageContent() {
           </div>
         </div>
 
-        {/* ── Gallery ─────────────────────────────────────────── */}
-        <VehicleGallery images={images} vehicleName={vehicleTitle} />
+        {primarySpecs.length > 0 && (
+          <dl className="mb-8 flex flex-wrap gap-x-8 gap-y-4 border-b pb-6">
+            {primarySpecs.map((spec) => (
+              <div className="min-w-0" key={spec.label}>
+                <dt className="text-muted-foreground text-xs">{spec.label}</dt>
+                <dd className="mt-1 break-words font-semibold text-base">{spec.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
-        {/* ── Content Grid ────────────────────────────────────── */}
-        <div className="grid gap-8 lg:grid-cols-3">
-          {/* Left column */}
-          <div className="space-y-8 lg:col-span-2">
+        <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
+          <div className="min-w-0 space-y-8">
+            <VehicleGallery images={images} vehicleName={vehicleTitle} />
+
+            <section
+              aria-label="Your host"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-4 border-b pb-8"
+            >
+              {vehicle.owner?._id ? (
+                <Link
+                  className="min-w-0 flex-1 basis-56 hover:opacity-80"
+                  href={`/r/${vehicle.owner._id}`}
+                >
+                  {hostDetails}
+                </Link>
+              ) : (
+                <div className="min-w-0 flex-1 basis-56">{hostDetails}</div>
+              )}
+              {vehicle.ownerId !== user?.id && (
+                <Button
+                  className="min-h-11 shrink-0"
+                  disabled={isCreatingConversation || vehicle.hostStripeReady === false}
+                  onClick={handleMessageHost}
+                  variant="outline"
+                >
+                  <MessageSquare aria-hidden="true" className="mr-2 size-4" />
+                  {isCreatingConversation
+                    ? "Loading..."
+                    : vehicle.hostStripeReady === false
+                      ? "Messaging Unavailable"
+                      : "Message Host"}
+                </Button>
+              )}
+            </section>
+
             {/* Description */}
             <section>
-              <h2 className="mb-4 flex items-center gap-2 font-semibold text-xl">
-                <Car className="size-5 text-primary" />
-                About This Vehicle
-              </h2>
-              <p className="whitespace-pre-line text-muted-foreground leading-relaxed">
+              <h2 className="mb-4 flex items-center gap-2 font-semibold text-xl">About the car</h2>
+              <p className="whitespace-pre-line break-words text-muted-foreground leading-relaxed">
                 {vehicle.description}
               </p>
             </section>
 
             <Separator />
 
-            {/* ── Performance Specs ──────────────────────────── */}
-            {hasSpecs && (
-              <>
-                <section>
-                  <h2 className="mb-5 flex items-center gap-2 font-semibold text-xl">
-                    <Gauge className="size-5 text-primary" />
-                    Performance Specs
-                  </h2>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {vehicle.horsepower && (
-                      <SpecCard
-                        accent
-                        icon={Zap}
-                        label="Horsepower"
-                        value={`${vehicle.horsepower.toLocaleString()} hp`}
-                      />
-                    )}
-                    {vehicle.engineType && (
-                      <SpecCard icon={Gauge} label="Engine" value={vehicle.engineType} />
-                    )}
-                    {vehicle.transmission && (
-                      <SpecCard icon={Car} label="Transmission" value={vehicle.transmission} />
-                    )}
-                    {vehicle.drivetrain && (
-                      <SpecCard icon={Route} label="Drivetrain" value={vehicle.drivetrain} />
-                    )}
-                    {vehicle.tireType && (
-                      <SpecCard icon={Car} label="Tire Type" value={vehicle.tireType} />
-                    )}
-                    {vehicle.mileage && (
-                      <SpecCard
-                        icon={Route}
-                        label="Mileage"
-                        value={`${vehicle.mileage.toLocaleString()} mi`}
-                      />
-                    )}
-                  </div>
-                </section>
-                <Separator />
-              </>
+            {detailedSpecs.length > 0 && (
+              <section aria-labelledby="vehicle-specifications-heading">
+                <h2 className="mb-4 font-semibold text-xl" id="vehicle-specifications-heading">
+                  Vehicle specifications
+                </h2>
+                <dl className="grid gap-x-8 sm:grid-cols-2">
+                  {detailedSpecs.map((spec) => (
+                    <div
+                      className="flex min-w-0 items-baseline justify-between gap-4 border-b py-3"
+                      key={spec.label}
+                    >
+                      <dt className="text-muted-foreground text-sm">{spec.label}</dt>
+                      <dd className="min-w-0 break-words text-right font-medium text-sm">
+                        {spec.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             )}
 
             {/* ── Amenities ─────────────────────────────────── */}
@@ -676,8 +738,7 @@ function VehicleDetailsPageContent() {
               <>
                 <section>
                   <h2 className="mb-4 flex items-center gap-2 font-semibold text-xl">
-                    <Check className="size-5 text-primary" />
-                    Amenities & Features
+                    What’s included
                   </h2>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {vehicle.amenities.map((amenity: string) => (
@@ -704,8 +765,7 @@ function VehicleDetailsPageContent() {
               <>
                 <section>
                   <h2 className="mb-4 flex items-center gap-2 font-semibold text-xl">
-                    <Package className="size-5 text-primary" />
-                    Available Add-ons
+                    Add-ons and extras
                   </h2>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {vehicle.addOns?.map((addOn: VehicleAddOn) => (
@@ -746,13 +806,12 @@ function VehicleDetailsPageContent() {
               </>
             )}
 
-            {/* ── Trip Requirements ─────────────────────────── */}
+            {/* ── Driver requirements ─────────────────────────── */}
             {hasTripRequirements && (
               <>
                 <section>
                   <h2 className="mb-4 flex items-center gap-2 font-semibold text-xl">
-                    <AlertTriangle className="size-5 text-primary" />
-                    Trip Requirements
+                    Driver requirements
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2">
                     {vehicle.experienceLevel && (
@@ -855,13 +914,12 @@ function VehicleDetailsPageContent() {
               </>
             )}
 
-            {/* ── Track Information ──────────────────────────── */}
+            {/* ── Track and location ──────────────────────────── */}
             {vehicle.track && (
               <>
                 <section>
                   <h2 className="mb-4 flex items-center gap-2 font-semibold text-xl">
-                    <Route className="size-5 text-primary" />
-                    Track Information
+                    Track and location
                   </h2>
                   <div className="space-y-3">
                     <h3 className="font-semibold text-lg">{vehicle.track.name}</h3>
@@ -881,6 +939,10 @@ function VehicleDetailsPageContent() {
                 <Separator />
               </>
             )}
+
+            <div className="scroll-mt-24" id="cancellation-policy">
+              <VehicleCancellationPolicy policy={vehicle.cancellationPolicy} />
+            </div>
 
             {/* ── Reviews ───────────────────────────────────── */}
             <section>
@@ -1042,8 +1104,7 @@ function VehicleDetailsPageContent() {
                   })}
                 </div>
               ) : (
-                <div className="py-12 text-center">
-                  <Star className="mx-auto mb-4 size-12 text-muted-foreground/20" />
+                <div className="py-4">
                   <p className="mb-2 font-semibold text-lg">No reviews yet</p>
                   <p className="mb-4 text-muted-foreground text-sm">
                     {completedReservation
@@ -1063,132 +1124,87 @@ function VehicleDetailsPageContent() {
             </section>
           </div>
 
-          {/* ── Sidebar ───────────────────────────────────────── */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-20 space-y-5">
-              {/* Booking card */}
-              <Card className="overflow-hidden border-2 shadow-lg">
-                <CardContent className="p-6">
-                  <div className="mb-5 flex items-baseline gap-1">
-                    <span
-                      className={cn(
-                        "bg-gradient-to-r from-primary to-primary/70",
-                        "bg-clip-text font-bold text-3xl text-transparent"
-                      )}
-                    >
-                      {formatRentalUsd(vehicle.dailyRate)}
-                    </span>
-                    <span className="text-muted-foreground text-sm">/day</span>
-                  </div>
+          <aside
+            aria-label="Rental request"
+            className="hidden min-w-0 lg:sticky lg:top-24 lg:block"
+          >
+            <Card className="gap-0 overflow-hidden border p-0 shadow-none">
+              <CardContent className="p-6">
+                <div className="mb-5 flex items-baseline gap-1">
+                  <span className={cn("font-semibold text-3xl text-foreground")}>
+                    {formatRentalUsd(vehicle.dailyRate)}
+                  </span>
+                  <span className="text-muted-foreground text-sm">/day</span>
+                </div>
 
-                  {/* Quick info */}
-                  <div className="mb-5 space-y-3">
-                    {vehicle.minTripDuration && (
-                      <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                        <Timer className="size-4 shrink-0" />
-                        <span>Min: {vehicle.minTripDuration}</span>
-                      </div>
+                <div className="mb-5 space-y-4 border-y py-5">
+                  <div>
+                    <p className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wider">
+                      Your dates
+                    </p>
+                    <p className="break-words font-medium text-sm">{selectedDateLabel}</p>
+                    {hasSelectedDates && (
+                      <p className="mt-1 text-muted-foreground text-xs">
+                        {rentalDays} calendar {rentalDays === 1 ? "day" : "days"}, pickup and return
+                        included
+                      </p>
                     )}
-                    {vehicle.experienceLevel && (
-                      <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                        <Shield className="size-4 shrink-0" />
-                        <span>{experienceLevelLabel[vehicle.experienceLevel]}</span>
-                      </div>
-                    )}
-                    <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                      <DollarSign className="size-4 shrink-0" />
-                      <span>
-                        {vehicle.cancellationPolicy
-                          ? `${cancellationLabels[vehicle.cancellationPolicy]} cancellation`
-                          : "Standard cancellation"}
-                      </span>
-                    </div>
                   </div>
-
-                  <Button
-                    className="mb-3 w-full text-base"
-                    disabled={!requestState.ready}
-                    onClick={() => {
-                      const checkoutUrl =
-                        startDate && endDate
-                          ? `/checkout?vehicleId=${vehicle._id}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`
-                          : `/checkout?vehicleId=${vehicle._id}`
-                      router.push(checkoutUrl)
-                    }}
-                    size="lg"
+                  <a
+                    className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                    href="#cancellation-policy"
                   >
-                    {requestState.action}
-                  </Button>
-                  <p className="text-center text-muted-foreground text-xs">
-                    {requestState.explanation}
-                  </p>
-                </CardContent>
-              </Card>
-
-              {/* Host card */}
-              <Card>
-                <CardContent className="p-5">
-                  <Link className="block" href={`/r/${vehicle.owner?._id}`}>
-                    <div
-                      className={cn(
-                        "flex items-center gap-4",
-                        "transition-opacity hover:opacity-80"
-                      )}
-                    >
-                      <Avatar className="size-14">
-                        <AvatarImage src={host.avatar} />
-                        <AvatarFallback>{host.name[0]?.toUpperCase() || "U"}</AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold">{host.name}</p>
-                        <p className="text-muted-foreground text-xs">
-                          {host.memberSince && `Member since ${host.memberSince}`}
-                          {host.memberSince && host.tripsCompleted > 0 && " \u00B7 "}
-                          {host.tripsCompleted > 0 && `${host.tripsCompleted} trips`}
-                          {!host.memberSince && host.tripsCompleted === 0 && "New member"}
-                        </p>
-                      </div>
-                    </div>
-                  </Link>
-                  {vehicle.ownerId !== user?.id && (
-                    <>
-                      <Separator className="my-4" />
-                      <Button
-                        className="w-full"
-                        disabled={isCreatingConversation || vehicle.hostStripeReady === false}
-                        onClick={handleMessageHost}
-                        variant="outline"
-                      >
-                        <MessageSquare className="mr-2 size-4" />
-                        {isCreatingConversation
-                          ? "Loading..."
-                          : vehicle.hostStripeReady === false
-                            ? "Messaging Unavailable"
-                            : "Message Host"}
-                      </Button>
-                    </>
+                    {cancellation.label} cancellation
+                  </a>
+                  {vehicle.experienceLevel && (
+                    <p className="text-muted-foreground text-sm">
+                      {experienceLevelLabel[vehicle.experienceLevel]}
+                    </p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
 
-              {/* Cancellation Policy */}
-              <CancellationPolicy variant="full" />
-            </div>
-          </div>
+                <Button
+                  className="mb-3 w-full text-base"
+                  disabled={!requestState.ready}
+                  onClick={() => {
+                    const checkoutUrl =
+                      startDate && endDate
+                        ? `/checkout?vehicleId=${vehicle._id}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`
+                        : `/checkout?vehicleId=${vehicle._id}`
+                    router.push(checkoutUrl)
+                  }}
+                  size="lg"
+                >
+                  {requestState.action}
+                </Button>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  {requestState.explanation}
+                </p>
+                <p className="mt-3 text-muted-foreground text-xs leading-relaxed">
+                  Review dates, add-ons and the total before sending your request.
+                </p>
+              </CardContent>
+            </Card>
+          </aside>
         </div>
 
         {/* ── Mobile sticky footer ────────────────────────────── */}
         <div
           className={cn(
             "fixed right-0 bottom-0 left-0 z-40",
-            "border-t bg-background/95 px-4 py-3 backdrop-blur-sm",
+            "border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
             "lg:hidden"
           )}
         >
-          <div className="flex items-center justify-between gap-4">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <span className="font-bold text-lg">{formatRentalUsd(vehicle.dailyRate)}</span>
               <span className="text-muted-foreground text-sm"> /day</span>
+              {hasSelectedDates && (
+                <p className="mt-1 break-words text-muted-foreground text-xs">
+                  {selectedDateLabel}
+                </p>
+              )}
             </div>
             <Button
               disabled={!requestState.ready}
@@ -1204,16 +1220,19 @@ function VehicleDetailsPageContent() {
               {requestState.action}
             </Button>
           </div>
+          <p className="mt-2 text-muted-foreground text-xs leading-relaxed">
+            {requestState.explanation}
+          </p>
         </div>
         {/* Spacer for mobile sticky footer */}
-        <div className="h-20 lg:hidden" />
+        <div className="h-[calc(10rem+env(safe-area-inset-bottom))] lg:hidden" />
 
         {/* ── Login Dialog ────────────────────────────────────── */}
         <Dialog onOpenChange={setShowLoginDialog} open={showLoginDialog}>
           <DialogContent
             className={cn(
-              "max-h-[calc(100dvh-2rem)] overflow-y-auto border-0 bg-white/95 p-0 shadow-2xl",
-              "backdrop-blur sm:max-w-md dark:bg-gray-900/95"
+              "max-h-[calc(100dvh-2rem)] overflow-y-auto border bg-background p-0 shadow-lg",
+              "sm:max-w-md"
             )}
             onCloseAutoFocus={(event) => {
               event.preventDefault()
@@ -1224,7 +1243,7 @@ function VehicleDetailsPageContent() {
               <CardContent className="p-8">
                 <div className="mb-6 text-center">
                   <div className="mb-4 flex items-center justify-center gap-2">
-                    <Car className="size-8 text-[#EF1C25]" />
+                    <Car className="size-8 text-primary" />
                     <span className="font-bold text-2xl text-foreground">Renegade Rentals</span>
                   </div>
                   <DialogTitle className="mb-2 font-bold text-2xl text-foreground">
@@ -1236,11 +1255,7 @@ function VehicleDetailsPageContent() {
                 </div>
 
                 <div className="space-y-3">
-                  <Button
-                    className={cn("w-full bg-[#EF1C25] text-white", "hover:bg-[#EF1C25]/90")}
-                    onClick={handleLogin}
-                    size="lg"
-                  >
+                  <Button className={cn("w-full")} onClick={handleLogin} size="lg">
                     <LogIn className="mr-2 size-4" />
                     Sign In
                   </Button>
