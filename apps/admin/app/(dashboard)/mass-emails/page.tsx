@@ -23,6 +23,7 @@ import { useAction, useMutation } from "convex/react"
 import { Loader2, Send, Upload } from "lucide-react"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
+import { PageHeader } from "@/components/page-header"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
 
@@ -163,10 +164,7 @@ export default function MassEmailsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-bold text-3xl">Mass Emails</h1>
-        <p className="mt-2 text-muted-foreground">Send emails to users, owners, or renters</p>
-      </div>
+      <PageHeader description="Send emails to users, owners, or renters" title="Mass Emails" />
 
       <Card>
         <CardHeader>

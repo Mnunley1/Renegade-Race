@@ -12,8 +12,8 @@ type RentalQuote = {
 export function RentalQuoteSummary({ quote }: { quote: RentalQuote }) {
   const daysLabel = `${quote.totalDays} ${quote.totalDays === 1 ? "day" : "days"}`
   return (
-    <section aria-label="Saved rental quote" className="space-y-2 text-sm">
-      <div className="flex justify-between gap-4">
+    <section aria-label="Saved rental quote" className="space-y-3 text-sm tabular-nums">
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1">
         <span>
           <span>{formatRentalUsd(quote.dailyRate)}/day</span> × {daysLabel}
         </span>
@@ -32,7 +32,7 @@ export function RentalQuoteSummary({ quote }: { quote: RentalQuote }) {
         </div>
       ))}
       <Separator />
-      <div className="flex justify-between gap-4 font-medium">
+      <div className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1 font-medium">
         <span>Rental subtotal</span>
         <span>{formatRentalUsd(quote.totalAmount)}</span>
       </div>

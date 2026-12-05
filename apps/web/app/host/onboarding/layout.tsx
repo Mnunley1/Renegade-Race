@@ -63,9 +63,9 @@ function VehicleOnboardingLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <div className="container mx-auto max-w-2xl px-4 pt-4 md:pt-8">
+      <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 pt-6 sm:px-6 sm:pt-8">
         <div className="mb-0 flex flex-col gap-1.5 md:mb-2 md:flex-row md:items-center md:justify-between md:gap-3">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <SimpleOnboardingProgress currentStep={currentStep} />
           </div>
           <div className="flex justify-center md:block">

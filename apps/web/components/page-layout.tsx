@@ -3,7 +3,9 @@ import Link from "next/link"
 import type { ReactNode } from "react"
 
 export function PageShell({ children }: { children: ReactNode }) {
-  return <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>
+  )
 }
 
 export function PageHeader({
@@ -21,7 +23,7 @@ export function PageHeader({
     <header className="mb-6 space-y-4 sm:mb-8">
       {backLink && (
         <Link
-          className="inline-flex items-center gap-2 text-muted-foreground text-sm hover:text-foreground"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md text-muted-foreground text-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           href={backLink.href}
         >
           <ArrowLeft className="size-4" />
@@ -37,7 +39,11 @@ export function PageHeader({
             </p>
           )}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 [&>*]:max-w-full [&>*]:whitespace-normal">
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   )

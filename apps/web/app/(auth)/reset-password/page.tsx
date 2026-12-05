@@ -9,7 +9,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="space-y-3 sm:space-y-4">
       <div className="text-center">
-        <h1 className="mb-1 font-bold text-2xl sm:mb-2 sm:text-3xl">Reset Password</h1>
+        <h1 className="mb-1 break-words font-bold text-2xl sm:mb-2 sm:text-3xl">Reset Password</h1>
         <p className="text-muted-foreground text-xs sm:text-sm">
           Enter your email address and we'll send you a link to reset your password
         </p>

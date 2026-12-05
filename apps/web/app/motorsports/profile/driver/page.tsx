@@ -279,7 +279,7 @@ export default function CreateDriverProfilePage() {
   // Show loading state while checking authentication and existing profile
   if (!userLoaded || (isSignedIn && existingProfile === undefined)) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -301,7 +301,7 @@ export default function CreateDriverProfilePage() {
   }
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <Link href="/motorsports/drivers">
         <Button className="mb-6" variant="outline">
           <ArrowLeft className="mr-2 size-4" />
@@ -310,7 +310,7 @@ export default function CreateDriverProfilePage() {
       </Link>
 
       <div className="mb-8">
-        <h1 className="mb-2 font-bold text-3xl">Create Driver Profile</h1>
+        <h1 className="mb-2 break-words font-bold text-3xl">Create Driver Profile</h1>
         <p className="text-muted-foreground">
           Create your driver profile to connect with racing teams
         </p>

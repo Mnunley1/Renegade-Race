@@ -170,7 +170,7 @@ export default function ReviewSubmissionPage() {
 
   if (!reservation) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
@@ -181,7 +181,7 @@ export default function ReviewSubmissionPage() {
   const vehicle = reservation.vehicle
   if (!vehicle) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="p-12 text-center">
             <p className="text-muted-foreground">Vehicle not found</p>
@@ -196,7 +196,7 @@ export default function ReviewSubmissionPage() {
   const isEditing = completion !== undefined && !!existingReview
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <nav className="mb-3 flex items-center gap-1.5 text-sm">
         <Link
           className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -212,7 +212,7 @@ export default function ReviewSubmissionPage() {
       </nav>
 
       <div className="mb-8">
-        <h1 className="mb-2 font-bold text-3xl">
+        <h1 className="mb-2 break-words font-bold text-3xl">
           {isEditing ? "Edit Your Review" : "Write a Review"}
         </h1>
         <p className="text-muted-foreground">

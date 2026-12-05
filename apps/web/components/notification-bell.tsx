@@ -48,7 +48,7 @@ export function NotificationBell() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button className="relative" size="icon" variant="ghost">
+        <Button aria-label="Open notifications" className="relative" size="icon" variant="ghost">
           <Bell className="size-5" />
           {unreadCount !== undefined && unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 py-0.5 font-semibold text-primary-foreground text-xs leading-none">
@@ -57,13 +57,13 @@ export function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-0">
         <div className="border-border border-b p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-sm">Notifications</h3>
             {unreadCount !== undefined && unreadCount > 0 && (
               <Button
-                className="h-auto p-0 font-medium text-primary text-xs"
+                className="min-h-11 px-2 font-medium text-primary text-xs"
                 onClick={handleMarkAllAsRead}
                 variant="ghost"
               >
@@ -86,12 +86,14 @@ export function NotificationBell() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-medium text-sm">{notification.title}</p>
+                      <p className="break-words font-medium text-sm">{notification.title}</p>
                       {!notification.isRead && (
                         <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
                       )}
                     </div>
-                    <p className="text-muted-foreground text-sm">{notification.message}</p>
+                    <p className="break-words text-muted-foreground text-sm">
+                      {notification.message}
+                    </p>
                     <p className="text-muted-foreground text-xs">
                       {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
                     </p>

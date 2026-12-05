@@ -2,7 +2,7 @@
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
+import { Card, CardContent, CardHeader } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
 import { useMutation, useQuery } from "convex/react"
@@ -87,7 +87,7 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
 
     const otherUser = user?.id === conversation.renterId ? conversation.owner : conversation.renter
 
-    const searchLower = searchQuery.toLowerCase()
+    const searchLower = searchQuery.trim().toLowerCase()
     return (
       otherUser?.name?.toLowerCase().includes(searchLower) ||
       conversation.vehicle?.make?.toLowerCase().includes(searchLower) ||
@@ -96,6 +96,13 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
       conversation.team?.name?.toLowerCase().includes(searchLower)
     )
   })
+
+  // Selection is scoped to the rows currently visible, including live query updates.
+  const visibleSelection = selectedConversations.filter((id) =>
+    filteredConversations.some((conversation) => conversation._id === id)
+  )
+  const allVisibleSelected =
+    filteredConversations.length > 0 && visibleSelection.length === filteredConversations.length
 
   // Mutations
   const bulkConversationActions = useMutation(api.conversations.bulkHostConversationActions)
@@ -110,20 +117,16 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
   }
 
   const handleSelectAll = () => {
-    if (selectedConversations.length === conversations.length) {
-      setSelectedConversations([])
-    } else {
-      setSelectedConversations(conversations.map((c) => c._id))
-    }
+    setSelectedConversations(allVisibleSelected ? [] : filteredConversations.map((c) => c._id))
   }
 
   const handleBulkAction = async (action: "archive" | "delete" | "mark_read") => {
-    if (!isCurrentAccount() || selectedConversations.length === 0) return
+    if (!isCurrentAccount() || visibleSelection.length === 0) return
     setIsPerformingBulkAction(true)
     try {
       await bulkConversationActions({
         hostId: user?.id || "",
-        conversationIds: selectedConversations.map((id) => id as Id<"conversations">),
+        conversationIds: visibleSelection.map((id) => id as Id<"conversations">),
         action,
       })
       if (!isCurrentAccount()) return
@@ -150,123 +153,149 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
     { label: "Archived", value: "archived" },
   ]
 
+  const emptyStates = {
+    all: {
+      heading: "No conversations yet",
+      description: "Contact a host from a listing, or connect with drivers and teams.",
+    },
+    unread: {
+      heading: "You're all caught up",
+      description: "New unread messages will appear here.",
+    },
+    archived: {
+      heading: "No archived conversations",
+      description: "Conversations you archive will appear here.",
+    },
+  }
+  const emptyState = searchQuery.trim()
+    ? { heading: "No conversations found", description: "Try another name, vehicle or message." }
+    : emptyStates[filterTab]
+
   return (
-    <div className="bg-background">
-      <div className="mx-auto max-w-6xl p-6">
-        <div className="mb-6">
-          <h1 className="font-bold text-3xl text-foreground">Messages</h1>
-          <p className="mt-2 text-muted-foreground">
-            Manage your conversations and stay connected with other users.
-          </p>
-        </div>
-
-        <Card className="h-[calc(100dvh-16rem)] max-h-[700px]">
-          <CardHeader>
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle>Conversations</CardTitle>
-                <div className="flex gap-2">
-                  {isBulkMode ? (
-                    <>
-                      <Button
-                        onClick={() => {
-                          setIsBulkMode(false)
-                          setSelectedConversations([])
-                        }}
-                        size="sm"
-                        variant="outline"
-                      >
-                        Cancel
-                      </Button>
-                      <Button onClick={handleSelectAll} size="sm">
-                        {selectedConversations.length === conversations.length
-                          ? "Deselect All"
-                          : "Select All"}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button onClick={() => setIsBulkMode(true)} size="sm" variant="outline">
-                      Select
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Bulk actions bar */}
-              {isBulkMode && selectedConversations.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
-                  <span className="text-muted-foreground text-sm">
-                    {selectedConversations.length} selected
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      disabled={isPerformingBulkAction}
-                      onClick={() => handleBulkAction("mark_read")}
-                      size="sm"
-                      variant="outline"
-                    >
-                      Mark Read
-                    </Button>
-                    <Button
-                      disabled={isPerformingBulkAction}
-                      onClick={() => handleBulkAction("archive")}
-                      size="sm"
-                      variant="outline"
-                    >
-                      Archive
-                    </Button>
-                    <Button
-                      disabled={isPerformingBulkAction}
-                      onClick={() => handleBulkAction("delete")}
-                      size="sm"
-                      variant="destructive"
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {/* Filter tabs */}
-              <div
-                aria-label="Conversation filters"
-                className="flex gap-4 border-border border-b"
-                role="group"
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <div className="mx-auto flex min-h-0 w-full min-w-0 max-w-5xl flex-1 flex-col px-4 py-4 sm:px-6 sm:py-6">
+        <header className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+          <h1 className="break-words font-bold text-2xl tracking-tight sm:text-3xl">Messages</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            {isBulkMode ? (
+              <>
+                <Button
+                  className="min-h-11"
+                  disabled={isPerformingBulkAction}
+                  onClick={() => {
+                    setIsBulkMode(false)
+                    setSelectedConversations([])
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="min-h-11"
+                  disabled={isPerformingBulkAction || filteredConversations.length === 0}
+                  onClick={handleSelectAll}
+                  size="sm"
+                  variant="outline"
+                >
+                  {allVisibleSelected ? "Deselect all" : "Select all"}
+                </Button>
+              </>
+            ) : (
+              <Button
+                className="min-h-11"
+                disabled={isLoading || filteredConversations.length === 0}
+                onClick={() => setIsBulkMode(true)}
+                size="sm"
+                variant="outline"
               >
-                {filterTabs.map((tab) => (
-                  <button
-                    aria-pressed={filterTab === tab.value}
-                    className={cn(
-                      "pb-2 font-medium text-sm transition-colors",
-                      filterTab === tab.value
-                        ? "border-[#EF1C25] border-b-2 text-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                    key={tab.value}
-                    onClick={() => setFilterTab(tab.value)}
-                    type="button"
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+                Select
+              </Button>
+            )}
+          </div>
+        </header>
 
-              <div className="relative">
-                <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
-                <Input
-                  aria-label="Search conversations"
-                  className="pl-10"
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setSearchQuery(e.target.value)
-                  }
-                  placeholder="Search conversations..."
-                  type="search"
-                  value={searchQuery}
-                />
-              </div>
+        <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden rounded-xl py-0 shadow-none">
+          <CardHeader className="shrink-0 gap-0 border-b p-4 pb-0 sm:px-5 sm:pt-5">
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                aria-label="Search conversations"
+                className="min-h-11 pl-10"
+                disabled={isPerformingBulkAction}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setSelectedConversations([])
+                }}
+                placeholder="Search conversations..."
+                type="search"
+                value={searchQuery}
+              />
             </div>
+            <fieldset className="mt-2 flex gap-5">
+              <legend className="sr-only">Conversation filters</legend>
+              {filterTabs.map((tab) => (
+                <button
+                  aria-pressed={filterTab === tab.value}
+                  className={cn(
+                    "min-h-12 border-transparent border-b-2 px-1 font-medium text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    filterTab === tab.value
+                      ? "border-primary text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  disabled={isPerformingBulkAction}
+                  key={tab.value}
+                  onClick={() => {
+                    setFilterTab(tab.value)
+                    setSelectedConversations([])
+                  }}
+                  type="button"
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </fieldset>
+            {isBulkMode && visibleSelection.length > 0 && (
+              <div className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-muted/40 px-4 py-3 sm:-mx-5 sm:px-5">
+                <span aria-live="polite" className="text-muted-foreground text-sm">
+                  {visibleSelection.length} selected
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    className="min-h-11"
+                    disabled={isPerformingBulkAction}
+                    onClick={() => handleBulkAction("mark_read")}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Mark read
+                  </Button>
+                  <Button
+                    className="min-h-11"
+                    disabled={isPerformingBulkAction}
+                    onClick={() => handleBulkAction("archive")}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Archive
+                  </Button>
+                  <Button
+                    className="min-h-11"
+                    disabled={isPerformingBulkAction}
+                    onClick={() => handleBulkAction("delete")}
+                    size="sm"
+                    variant="destructive"
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardHeader>
-          <CardContent className="overflow-y-auto p-0">
+          <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-0">
             {isLoading ? (
               // Loading state
               <div aria-label="Loading conversations" className="space-y-3 p-4" role="status">
@@ -284,21 +313,19 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                 ))}
               </div>
             ) : filteredConversations.length === 0 ? (
-              // Empty state
-              <div className="flex h-64 items-center justify-center">
-                <div className="text-center">
-                  <MessageSquare className="mx-auto mb-4 h-16 w-16 text-muted-foreground" />
-                  <h3 className="mb-2 font-semibold text-foreground text-xl">
-                    {searchQuery ? "No conversations found" : "No conversations yet"}
-                  </h3>
-                  <p className="text-muted-foreground text-sm">
-                    {searchQuery
-                      ? "Try a different search term."
-                      : "Start a conversation by booking a vehicle, listing one, or connecting with drivers and teams."}
+              <div className="flex min-h-56 items-center justify-center px-5 py-10">
+                <div className="max-w-sm text-center">
+                  <MessageSquare
+                    aria-hidden="true"
+                    className="mx-auto mb-4 size-8 text-muted-foreground"
+                  />
+                  <h2 className="mb-2 font-semibold text-lg">{emptyState.heading}</h2>
+                  <p className="text-muted-foreground text-sm leading-relaxed">
+                    {emptyState.description}
                   </p>
-                  {!searchQuery && (
+                  {!searchQuery.trim() && filterTab === "all" && (
                     <Button
-                      className="mt-4"
+                      className="mt-5 min-h-11"
                       onClick={() => router.push("/vehicles")}
                       variant="outline"
                     >
@@ -309,7 +336,7 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
               </div>
             ) : (
               // Conversations list
-              <div className="space-y-1">
+              <div className="divide-y">
                 {filteredConversations.map((conversation) => {
                   // Determine the other user (if current user is renter, show owner; if owner, show renter)
                   const otherUser =
@@ -335,20 +362,20 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                             : "Conversation"
 
                   const conversationContent = (
-                    <div className="flex items-start space-x-3">
+                    <div className="flex min-w-0 items-start gap-3 sm:gap-4">
                       {/* Lead with the vehicle photo when present; person avatar as a badge */}
                       {conversation.vehicleImageKey ? (
                         <div className="relative flex-shrink-0">
                           <Image
                             alt={contextLabel}
-                            className="h-12 w-12 rounded-lg object-cover"
-                            height={48}
+                            className="size-12 rounded-lg object-cover sm:size-14"
+                            height={56}
                             src={r2Url(conversation.vehicleImageKey)}
-                            width={48}
+                            width={56}
                           />
                           <span className="absolute -right-1 -bottom-1 rounded-full ring-2 ring-card">
                             <UserAvatar
-                              className="h-6 w-6 text-xs"
+                              className="size-6 bg-primary/10 text-primary text-xs"
                               imageUrl={avatarUrl}
                               name={otherUser?.name || "Unknown"}
                               size="sm"
@@ -357,24 +384,25 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                         </div>
                       ) : (
                         <UserAvatar
+                          className="size-12 bg-primary/10 text-primary sm:size-14"
                           imageUrl={avatarUrl}
                           name={otherUser?.name || "Unknown"}
                           size="md"
                         />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-start justify-between">
-                          <h4
+                        <div className="mb-1 flex min-w-0 items-start justify-between gap-2">
+                          <h2
                             className={cn(
-                              "truncate text-sm",
+                              "min-w-0 truncate text-base leading-snug",
                               unreadCount > 0
                                 ? "font-bold text-foreground"
                                 : "font-semibold text-foreground"
                             )}
                           >
                             {otherUser?.name || "Unknown User"}
-                          </h4>
-                          <div className="ml-2 flex flex-shrink-0 items-center space-x-2">
+                          </h2>
+                          <div className="flex shrink-0 items-center gap-2 pt-0.5">
                             <span
                               className={cn(
                                 "text-xs",
@@ -386,18 +414,21 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                               {formatTime(conversation.lastMessageAt)}
                             </span>
                             {unreadCount > 0 && (
-                              <Badge className="flex h-[18px] min-w-[18px] items-center justify-center bg-[#EF1C25] px-1.5 py-0.5 text-white text-xs">
+                              <Badge
+                                aria-label={`${unreadCount} unread messages`}
+                                className="flex min-h-5 min-w-5 items-center justify-center bg-primary px-1.5 text-primary-foreground text-xs"
+                              >
                                 {unreadCount}
                               </Badge>
                             )}
                           </div>
                         </div>
-                        <div className="mb-1 flex items-center gap-1.5">
+                        <div className="mb-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                           <p className="truncate text-muted-foreground text-xs">{contextLabel}</p>
                           {statusMeta && (
                             <span
                               className={cn(
-                                "flex-shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] leading-none",
+                                "shrink-0 rounded px-1.5 py-0.5 font-medium text-xs leading-snug",
                                 statusMeta.className
                               )}
                             >
@@ -407,7 +438,7 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                         </div>
                         <p
                           className={cn(
-                            "truncate text-xs",
+                            "line-clamp-2 break-words text-sm leading-relaxed",
                             unreadCount > 0
                               ? "font-semibold text-foreground"
                               : "text-muted-foreground"
@@ -424,15 +455,16 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                       {isBulkMode ? (
                         <div
                           className={cn(
-                            "flex w-full items-center space-x-3 p-4 text-left transition-colors hover:bg-muted/50 active:bg-muted/70",
-                            unreadCount > 0 && "border-[#EF1C25] border-l-2 bg-[#EF1C25]/5"
+                            "flex w-full min-w-0 items-center gap-1 border-transparent border-l-2 px-3 py-4 text-left transition-colors hover:bg-muted/50 sm:gap-2 sm:px-4 sm:py-5",
+                            unreadCount > 0 && "border-primary border-l-2 bg-primary/5"
                           )}
                         >
-                          <label className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
+                          <label className="flex size-11 shrink-0 items-center justify-center">
                             <input
                               aria-label={`Select conversation with ${otherUser?.name || "Unknown User"}`}
-                              checked={selectedConversations.includes(conversation._id)}
-                              className="h-4 w-4 rounded border-border text-[#EF1C25] focus:ring-[#EF1C25]"
+                              checked={visibleSelection.includes(conversation._id)}
+                              className="size-4 rounded border-border accent-primary"
+                              disabled={isPerformingBulkAction}
                               onChange={() => handleBulkSelect(conversation._id)}
                               type="checkbox"
                             />
@@ -442,8 +474,8 @@ function MessagesPageContent({ user }: { user: { id: string } }) {
                       ) : (
                         <Link
                           className={cn(
-                            "block w-full p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/70",
-                            unreadCount > 0 && "border-[#EF1C25] border-l-2 bg-[#EF1C25]/5"
+                            "block w-full min-w-0 border-transparent border-l-2 px-4 py-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted/70 sm:px-5 sm:py-5",
+                            unreadCount > 0 && "border-primary border-l-2 bg-primary/5"
                           )}
                           href={`/messages/${conversation._id}`}
                         >
@@ -466,37 +498,15 @@ export default function MessagesPage() {
   return (
     <Suspense
       fallback={
-        <div className="bg-background">
-          <div className="mx-auto max-w-6xl p-6">
-            <div className="mb-6">
-              <h1 className="font-bold text-3xl text-foreground">Messages</h1>
-              <p className="mt-2 text-muted-foreground">
-                Manage your conversations and stay connected with other users.
-              </p>
-            </div>
-            <Card className="h-[calc(100dvh-16rem)] max-h-[700px]">
-              <CardContent className="p-6">
-                <div className="space-y-3">
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <div
-                      className="flex animate-pulse items-center space-x-3 rounded-lg bg-muted p-3"
-                      key={index}
-                    >
-                      <div className="h-12 w-12 flex-shrink-0 rounded-full bg-muted-foreground/20" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 w-3/4 rounded bg-muted-foreground/20" />
-                        <div className="h-3 w-1/2 rounded bg-muted-foreground/20" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+        <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+          <output className="text-muted-foreground text-sm">Loading conversations...</output>
         </div>
       }
     >
-      <AccountAuthBoundary loadingLabel="Loading conversations...">
+      <AccountAuthBoundary
+        className="min-h-0 flex-1 overflow-y-auto p-4"
+        loadingLabel="Loading conversations..."
+      >
         {(user) => <MessagesPageContent user={user} />}
       </AccountAuthBoundary>
     </Suspense>

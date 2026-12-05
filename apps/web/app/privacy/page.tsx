@@ -10,14 +10,16 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-8 text-center">
-        <h1 className="mb-4 font-bold text-4xl md:text-5xl">Privacy Policy</h1>
-        <p className="text-lg text-muted-foreground">Last Updated: January 9, 2026</p>
+        <h1 className="mb-4 break-words font-bold text-3xl sm:text-4xl md:text-5xl">
+          Privacy Policy
+        </h1>
+        <p className="text-lg text-muted-foreground">Last Updated: November 27, 2026</p>
       </div>
 
       <Card>
-        <CardContent className="space-y-8 p-8">
+        <CardContent className="space-y-8 p-4 leading-relaxed sm:p-8">
           <section>
             <h2 className="mb-4 font-bold text-2xl">Introduction</h2>
             <p className="text-muted-foreground leading-relaxed">
@@ -206,10 +208,11 @@ export default function PrivacyPolicyPage() {
                 </h3>
                 <ul className="ml-6 list-disc space-y-1 text-muted-foreground">
                   <li>
-                    <strong>Sentry:</strong> We use Sentry for error tracking and performance
-                    monitoring. Sentry collects error logs, performance data, and session replays
-                    (with text and media masked). This service only operates if you consent to
-                    non-essential cookies.{" "}
+                    <strong>Sentry:</strong> Optional browser error reports are allowed only when
+                    you enable browser diagnostics. Browser session replay, performance tracing, and
+                    automatic session tracking are disabled. Server and edge error monitoring is
+                    separate operational processing used to diagnose service failures and is not
+                    controlled by the browser diagnostics preference.{" "}
                     <a
                       className="text-primary underline"
                       href="https://sentry.io/privacy/"
@@ -283,7 +286,8 @@ export default function PrivacyPolicyPage() {
               <div>
                 <h3 className="mb-2 font-semibold text-foreground text-lg">Essential Cookies</h3>
                 <p className="mb-2 text-muted-foreground text-sm">
-                  These cookies are necessary for the website to function and cannot be disabled:
+                  These technologies support requested account, booking, payment and security
+                  functions. Optional preferences do not disable these functions:
                 </p>
                 <ul className="ml-6 list-disc space-y-1 text-muted-foreground text-sm">
                   <li>
@@ -291,8 +295,10 @@ export default function PrivacyPolicyPage() {
                     authenticate your identity (managed by Clerk).
                   </li>
                   <li>
-                    <strong>Session Cookies:</strong> Used to maintain your session state and
-                    preferences during your visit.
+                    <strong>Booking and Session State:</strong> Session storage preserves your
+                    requested rental dates and add-ons through sign-in. Search filters are kept for
+                    the current browser session and expire after 24 hours. Your selected appearance
+                    is stored locally by the theme provider.
                   </li>
                   <li>
                     <strong>Security Cookies:</strong> Used to protect against fraud and ensure
@@ -303,16 +309,30 @@ export default function PrivacyPolicyPage() {
 
               <div>
                 <h3 className="mb-2 font-semibold text-foreground text-lg">
-                  Non-Essential Cookies
+                  Optional Browser Storage and Diagnostics
                 </h3>
                 <p className="mb-2 text-muted-foreground text-sm">
-                  These cookies require your consent and can be disabled:
+                  Optional features are off until you choose to allow them. You can save separate
+                  preferences without creating an account:
                 </p>
                 <ul className="ml-6 list-disc space-y-1 text-muted-foreground text-sm">
                   <li>
-                    <strong>Error Tracking (Sentry):</strong> Used to identify and fix bugs and
-                    errors. Collects error logs, performance data, and session replays (with
-                    sensitive data masked). Expires: Session-based or as configured by Sentry.
+                    <strong>Recent Vehicle History:</strong> If enabled, local storage remembers up
+                    to 10 vehicles viewed in this browser for up to 30 days. Turning it off clears
+                    that history. It is not sent to an analytics provider.
+                  </li>
+                  <li>
+                    <strong>Browser Diagnostics:</strong> If enabled and configured, Sentry receives
+                    browser error reports. The browser client does not include request details, user
+                    profiles, application extras or automatic breadcrumbs. These reports can still
+                    include error messages and stack traces. Session replay is disabled.
+                  </li>
+                  <li>
+                    <strong>Your Preference:</strong> We store the category choices, policy version,
+                    choice time and expiry in local storage for up to 180 days. A policy version
+                    change or expired or invalid record requires a new choice. If browser storage is
+                    unavailable, the preference applies in memory and may not survive leaving this
+                    page or closing the tab.
                   </li>
                 </ul>
               </div>
@@ -324,8 +344,12 @@ export default function PrivacyPolicyPage() {
                   <Link className="text-primary underline" href="/cookie-preferences">
                     Cookie Preferences
                   </Link>{" "}
-                  page. Note that disabling essential cookies may impact your ability to use certain
-                  features of our platform.
+                  page. Changing optional choices applies without a page reload and synchronizes
+                  across open tabs on the same site origin when browser storage or messaging is
+                  available. Withdrawing diagnostics permission blocks new reports; it cannot recall
+                  reports already sent. Account and payment cookies remain managed by their
+                  providers. Browser settings can also remove or block storage, which may affect
+                  sign-in and other requested features.
                 </p>
               </div>
             </div>

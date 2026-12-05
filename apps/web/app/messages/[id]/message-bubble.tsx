@@ -1,9 +1,14 @@
 "use client"
 
 import { Button } from "@workspace/ui/components/button"
-import { Input } from "@workspace/ui/components/input"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu"
 import { cn } from "@workspace/ui/lib/utils"
-import { Copy, Edit, Reply, Trash2 } from "lucide-react"
+import { Copy, Edit, MoreHorizontal, Reply, Trash2 } from "lucide-react"
 import { useEffect, useRef } from "react"
 import type { Id } from "@/lib/convex"
 import { formatTime } from "@/lib/format-time"
@@ -12,7 +17,6 @@ interface RepliedToMessage {
   sender?: { name?: string } | null
   content: string
 }
-
 export interface MessageData {
   _id: Id<"messages">
   senderId: string
@@ -20,17 +24,13 @@ export interface MessageData {
   createdAt: number
   repliedToMessage?: RepliedToMessage | null
 }
-
 interface MessageBubbleProps {
   message: MessageData
   isOwn: boolean
-  isHovered: boolean
   isEditing: boolean
   editContent: string
   isSavingEdit: boolean
   canEdit: boolean
-  onMouseEnter: () => void
-  onMouseLeave: () => void
   onCopy: (content: string) => void
   onEdit: (messageId: string, content: string) => void
   onDelete: (messageId: string) => void
@@ -43,13 +43,10 @@ interface MessageBubbleProps {
 export function MessageBubble({
   message,
   isOwn,
-  isHovered,
   isEditing,
   editContent,
   isSavingEdit,
   canEdit,
-  onMouseEnter,
-  onMouseLeave,
   onCopy,
   onEdit,
   onDelete,
@@ -58,100 +55,39 @@ export function MessageBubble({
   onSaveEdit,
   onCancelEdit,
 }: MessageBubbleProps) {
-  const editInput = useRef<HTMLInputElement>(null)
+  const editInput = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (isEditing) editInput.current?.focus()
   }, [isEditing])
-  const showOwnActions = isOwn && isHovered && !isEditing
-  const showReceiverActions = !isOwn && isHovered
-
   return (
-    <div
-      className={cn(
-        "group flex min-w-0 flex-col gap-1 sm:flex-row sm:items-start sm:gap-2",
-        isOwn ? "items-end sm:justify-end" : "items-start sm:justify-start"
-      )}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-    >
-      {/* Own message action buttons - left side */}
-      <div
-        className={cn(
-          "mt-1 items-center sm:order-none",
-          isOwn && !isEditing ? "order-2 flex" : "hidden"
-        )}
-      >
-        <div
-          className={cn(
-            "flex gap-1 transition-all duration-200",
-            showOwnActions
-              ? "scale-100 opacity-100"
-              : "sm:group-focus-within:pointer-events-auto sm:group-focus-within:scale-100 sm:group-focus-within:opacity-100 sm:[@media(hover:hover)_and_(pointer:fine)]:pointer-events-none sm:[@media(hover:hover)_and_(pointer:fine)]:scale-95 sm:[@media(hover:hover)_and_(pointer:fine)]:opacity-0"
-          )}
-        >
-          {isOwn && (
-            <>
-              <Button
-                aria-label="Copy message"
-                className="h-7 min-h-[44px] w-7 min-w-[44px] p-0"
-                onClick={() => onCopy(message.content)}
-                size="sm"
-                title="Copy message"
-                variant="ghost"
-              >
-                <Copy className="h-3 w-3" />
-              </Button>
-              {canEdit && (
-                <Button
-                  aria-label="Edit message"
-                  className="h-7 min-h-[44px] w-7 min-w-[44px] p-0"
-                  onClick={() => onEdit(message._id, message.content)}
-                  size="sm"
-                  title="Edit message"
-                  variant="ghost"
-                >
-                  <Edit className="h-3 w-3" />
-                </Button>
-              )}
-              <Button
-                aria-label="Delete message"
-                className="h-7 min-h-[44px] w-7 min-w-[44px] p-0 text-destructive hover:text-destructive"
-                onClick={() => onDelete(message._id)}
-                size="sm"
-                title="Delete message"
-                variant="ghost"
-              >
-                <Trash2 className="h-3 w-3" />
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Message bubble */}
-      <div className="relative min-w-0 max-w-full sm:max-w-xs lg:max-w-md">
+    <div className={cn("group flex min-w-0 items-start gap-1.5", isOwn && "flex-row-reverse")}>
+      <div className="min-w-0 max-w-[calc(100%-3.25rem)] break-words sm:max-w-lg">
         {isEditing ? (
-          <div
-            className={cn(
-              "rounded-lg p-3",
-              isOwn ? "bg-[#EF1C25] text-white" : "bg-muted text-foreground"
-            )}
-          >
-            <Input
+          <div className="rounded-xl border bg-background p-3 text-foreground">
+            <textarea
               aria-label="Edit message"
-              className="mb-2"
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                onEditContentChange(e.target.value)
-              }
-              placeholder="Edit your message..."
+              className="mb-3 min-h-24 w-full resize-y rounded-md border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+              maxLength={2100}
+              onChange={(event) => onEditContentChange(event.target.value)}
               ref={editInput}
               value={editContent}
             />
-            <div className="flex gap-2">
-              <Button disabled={isSavingEdit || !editContent.trim()} onClick={onSaveEdit} size="sm">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className="min-h-11"
+                disabled={isSavingEdit || !editContent.trim() || editContent.length > 2000}
+                onClick={onSaveEdit}
+                size="sm"
+              >
                 {isSavingEdit ? "Saving..." : "Save"}
               </Button>
-              <Button disabled={isSavingEdit} onClick={onCancelEdit} size="sm" variant="outline">
+              <Button
+                className="min-h-11"
+                disabled={isSavingEdit}
+                onClick={onCancelEdit}
+                size="sm"
+                variant="outline"
+              >
                 Cancel
               </Button>
             </div>
@@ -160,65 +96,81 @@ export function MessageBubble({
           <>
             <div
               className={cn(
-                "rounded-lg p-3",
-                isOwn ? "bg-[#EF1C25] text-white" : "bg-muted text-foreground"
+                "rounded-2xl px-4 py-3",
+                isOwn
+                  ? "rounded-br-sm bg-primary text-primary-foreground"
+                  : "rounded-bl-sm border bg-background text-foreground"
               )}
             >
               {message.repliedToMessage && (
                 <div
                   className={cn(
-                    "mb-2 truncate border-l-2 pb-2 pl-2 text-xs",
+                    "mb-2 border-l-2 pl-2 text-xs",
                     isOwn
-                      ? "border-white/30 text-white/80"
-                      : "border-muted-foreground/30 text-muted-foreground"
+                      ? "border-primary-foreground/40 text-primary-foreground/80"
+                      : "border-muted-foreground/40 text-muted-foreground"
                   )}
                 >
-                  <div className="font-medium">
+                  <p className="truncate font-medium">
                     {message.repliedToMessage.sender?.name || "Unknown"}
-                  </div>
-                  <div className="truncate">{message.repliedToMessage.content}</div>
+                  </p>
+                  <p className="line-clamp-2 whitespace-pre-wrap break-words">
+                    {message.repliedToMessage.content}
+                  </p>
                 </div>
               )}
-              <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed [overflow-wrap:anywhere]">
                 {message.content}
               </p>
             </div>
-            <p className="mt-1 px-1 text-muted-foreground text-xs">
+            <p className={cn("mt-1 px-1 text-muted-foreground text-xs", isOwn && "text-right")}>
               {formatTime(message.createdAt)}
             </p>
           </>
         )}
       </div>
-
-      {/* Receiver message reply button - right side */}
-      <div
-        className={cn(
-          "mt-1 items-center sm:order-none",
-          isOwn || isEditing ? "hidden" : "order-2 flex"
-        )}
-      >
-        <div
-          className={cn(
-            "flex gap-1 transition-all duration-200",
-            showReceiverActions
-              ? "scale-100 opacity-100"
-              : "sm:group-focus-within:pointer-events-auto sm:group-focus-within:scale-100 sm:group-focus-within:opacity-100 sm:[@media(hover:hover)_and_(pointer:fine)]:pointer-events-none sm:[@media(hover:hover)_and_(pointer:fine)]:scale-95 sm:[@media(hover:hover)_and_(pointer:fine)]:opacity-0"
-          )}
-        >
-          {!isOwn && (
+      {!isEditing && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
-              aria-label="Reply to message"
-              className="h-7 min-h-[44px] w-7 min-w-[44px] p-0"
-              onClick={() => onReply(message)}
-              size="sm"
-              title="Reply to message"
+              aria-label="Message actions"
+              className="size-11 shrink-0 text-muted-foreground data-[state=open]:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+              size="icon"
               variant="ghost"
             >
-              <Reply className="h-3 w-3" />
+              <MoreHorizontal aria-hidden="true" className="size-4" />
             </Button>
-          )}
-        </div>
-      </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align={isOwn ? "end" : "start"}>
+            {isOwn ? (
+              <>
+                <DropdownMenuItem onClick={() => onCopy(message.content)}>
+                  <Copy aria-hidden="true" className="mr-2 size-4" />
+                  Copy message
+                </DropdownMenuItem>
+                {canEdit && (
+                  <DropdownMenuItem onClick={() => onEdit(message._id, message.content)}>
+                    <Edit aria-hidden="true" className="mr-2 size-4" />
+                    Edit message
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={() => onDelete(message._id)}
+                >
+                  <Trash2 aria-hidden="true" className="mr-2 size-4" />
+                  Delete message
+                </DropdownMenuItem>
+              </>
+            ) : (
+              <DropdownMenuItem onClick={() => onReply(message)}>
+                <Reply aria-hidden="true" className="mr-2 size-4" />
+                Reply to message
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   )
 }

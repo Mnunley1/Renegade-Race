@@ -142,7 +142,7 @@ export default function ReviewDetailPage() {
               {review.communication !== undefined && (
                 <>
                   <Separator />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <h4 className="mb-1 font-medium text-muted-foreground text-xs">
                         Communication

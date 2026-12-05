@@ -1,62 +1,100 @@
-// This file configures the initialization of Sentry on the client.
-// The config you add here will be used whenever a users loads a page in their browser.
-// https://docs.sentry.io/platforms/javascript/guides/nextjs/
-
 import * as Sentry from "@sentry/nextjs"
+import { isDiagnosticsAllowed } from "@/lib/cookie-consent"
 
-let isInitialized = false
+let current: { disable: () => void } | undefined
 
-/**
- * Initialize Sentry with the configured settings
- * This function should be called conditionally based on user cookie consent
- * It will only initialize once, even if called multiple times
- */
+/** Browser diagnostics are optional. Each client has an irreversible revocation gate. */
 export function initSentry() {
-  // Prevent double initialization
-  if (isInitialized) {
+  if (
+    typeof window === "undefined" ||
+    !process.env.NEXT_PUBLIC_SENTRY_DSN ||
+    !isDiagnosticsAllowed() ||
+    current
+  )
     return
-  }
 
-  // Only initialize if DSN is provided
-  if (!process.env.NEXT_PUBLIC_SENTRY_DSN) {
-    return
-  }
-
-  Sentry.init({
-    dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-
-    // Adjust this value in production, or use tracesSampler for greater control
-    tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1.0,
-
-    // Setting this option to true will print useful information to the console while you're setting up Sentry.
-    debug: process.env.NEXT_PUBLIC_SENTRY_DEBUG === "true",
-
-    replaysOnErrorSampleRate: 1.0,
-
-    // This sets the sample rate to be 10%. You may want this to be 100% while
-    // in development and sample at a lower rate in production
-    replaysSessionSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 0.1,
-
-    // You can remove this option if you're not planning to use the Sentry Session Replay feature:
-    integrations: [
-      Sentry.replayIntegration({
-        // Additional Replay configuration goes in here, for example:
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
-    ],
-
-    // Filter out sensitive data
-    beforeSend(event, _hint) {
-      // Don't send events in development unless explicitly testing
-      // Note: In client-side code, only NEXT_PUBLIC_* env vars are available
-      const isDebugMode = process.env.NEXT_PUBLIC_SENTRY_DEBUG === "true"
-      if (process.env.NODE_ENV === "development" && !isDebugMode) {
-        return null
-      }
-      return event
+  let active = true
+  const allowed = () => active && isDiagnosticsAllowed()
+  let client: ReturnType<typeof Sentry.init>
+  const session = {
+    disable() {
+      active = false
+      if (!client) return
+      client.getOptions().enabled = false
+      if (Sentry.getClient() === client) Sentry.getCurrentScope().setClient(undefined)
+      // Do not revive this client's pending events after a later opt-in.
+      void Promise.resolve(client.close(1)).catch(() => undefined)
     },
-  })
+  }
+  current = session
+  try {
+    client = Sentry.init({
+      dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+      sendDefaultPii: false,
+      sendClientReports: false,
+      autoSessionTracking: false,
+      // Next.js adds BrowserTracing by default, even with a zero sampling rate.
+      // Keep only error-handling integrations; omit all tracing options entirely.
+      integrations: (defaults) =>
+        defaults.filter((integration) =>
+          [
+            "InboundFilters",
+            "FunctionToString",
+            "BrowserApiErrors",
+            "GlobalHandlers",
+            "LinkedErrors",
+            "Dedupe",
+            "NextjsClientStackFrameNormalization",
+          ].includes(integration.name)
+        ),
+      debug: false,
+      // Session Replay is deliberately not installed or started.
+      beforeBreadcrumb: () => null,
+      beforeSend(event) {
+        if (!allowed()) return null
+        if (
+          process.env.NODE_ENV === "development" &&
+          process.env.NEXT_PUBLIC_SENTRY_DEBUG !== "true"
+        )
+          return null
+        // Do not attach request credentials, form data, user profiles or application context.
+        event.user = undefined
+        event.request = undefined
+        event.extra = undefined
+        event.breadcrumbs = undefined
+        event.contexts = undefined
+        return event
+      },
+      transport(
+        options: Parameters<typeof Sentry.makeFetchTransport>[0]
+      ): ReturnType<typeof Sentry.makeFetchTransport> {
+        const transport = Sentry.makeFetchTransport(options)
+        return {
+          send(envelope) {
+            // Recheck at dispatch, not only at SDK startup or event capture.
+            if (!allowed()) return Promise.resolve({ statusCode: 200 })
+            return transport.send(envelope)
+          },
+          flush(timeout) {
+            if (!allowed()) return Promise.resolve(true)
+            return transport.flush(timeout)
+          },
+        }
+      },
+    })
+  } catch (error) {
+    session.disable()
+    if (current === session) current = undefined
+    throw error
+  }
+  if (!client) {
+    session.disable()
+    if (current === session) current = undefined
+  }
+}
 
-  isInitialized = true
+export function disableSentry() {
+  const previous = current
+  current = undefined
+  previous?.disable()
 }

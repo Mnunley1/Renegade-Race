@@ -1,11 +1,13 @@
-/* Admin-specific styles - override heading fonts to use Lato */
-@layer base {
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: var(--font-body), sans-serif !important;
-  }
+/* Operational pages share the brand palette with a readable body heading face. */
+:root {
+  --font-header: var(--font-body), sans-serif;
+}
+
+.admin-workspace {
+  overflow-wrap: anywhere;
+}
+
+/* Tables scroll within their own region; preserve normal word boundaries there. */
+.admin-workspace table {
+  overflow-wrap: normal;
 }

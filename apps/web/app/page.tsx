@@ -3,12 +3,11 @@
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { useQuery } from "convex/react"
-import { ArrowRight, Car, CheckCircle2, CreditCard, Search, Trophy, Zap } from "lucide-react"
+import { ArrowRight, Car, CreditCard, Search, Zap } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
-import { Reveal } from "@/components/home/reveal"
 import { VehicleCard } from "@/components/vehicle-card"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
@@ -117,145 +116,124 @@ export default function HomePage() {
   }
 
   return (
-    <div className="pb-32">
-      {/* Hero Section */}
-      <section className="relative flex h-screen max-h-[920px] min-h-[640px] flex-col overflow-hidden">
-        {/* Fallback Background Image - only shown when video fails */}
-        {(heroVideoFailed || !heroVideoUrl) && (
-          <div className="absolute inset-0">
+    <div className="pb-12 sm:pb-20">
+      {/* Keep the search at the edge of the footage, with its own readable surface. */}
+      <section aria-labelledby="home-hero-title">
+        <div className="relative isolate overflow-hidden bg-zinc-950 text-white">
+          {(heroVideoFailed || !heroVideoUrl) && (
             <Image
               alt="Racing on track"
-              className="animate-ken-burns object-cover"
+              className="object-cover"
               fill
               priority
+              sizes="100vw"
               src="/images/clement-delacre-JuEQI7nssh0-unsplash.jpg"
             />
-          </div>
-        )}
-
-        {/* Video Background - only shown when video hasn't failed */}
-        {!heroVideoFailed && heroVideoUrl && (
-          <video
-            autoPlay
-            className="absolute inset-0 h-full w-full animate-ken-burns object-cover"
-            loop
-            muted
-            onAbort={() => setHeroVideoFailed(true)}
-            onError={() => setHeroVideoFailed(true)}
-            playsInline
-            poster="/images/hero-vid-thumbnail.png"
-            src={heroVideoUrl}
-          />
-        )}
-
-        {/* Cinematic overlays: bottom-up darkening + red speed glow */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/40" />
-        <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_15%_100%,rgba(239,28,37,0.28),transparent_55%)]" />
-
-        {/* Content Overlay */}
-        <div className="container relative z-10 mx-auto flex flex-1 items-center px-4 sm:px-6">
-          <div className="max-w-3xl space-y-8 text-white">
-            {/* Kicker */}
-            <div className="flex items-center gap-3">
-              <span className="h-px w-10 bg-primary" />
-              <span className="font-medium font-mono text-primary text-xs uppercase tracking-[0.3em]">
+          )}
+          {!heroVideoFailed && heroVideoUrl && (
+            <video
+              autoPlay
+              className="absolute inset-0 h-full w-full object-cover"
+              loop
+              muted
+              onAbort={() => setHeroVideoFailed(true)}
+              onError={() => setHeroVideoFailed(true)}
+              playsInline
+              poster="/images/hero-vid-thumbnail.png"
+              src={heroVideoUrl}
+            />
+          )}
+          <div className="absolute inset-0 bg-black/60" />
+          <div className="container relative mx-auto flex min-h-[460px] items-center px-4 pt-14 pb-24 sm:min-h-[560px] sm:px-6 sm:pt-20 sm:pb-28 lg:min-h-[620px] lg:pt-24 lg:pb-32">
+            <div className="w-full max-w-5xl">
+              <p className="mb-6 font-semibold text-xs uppercase tracking-[0.2em] sm:mb-8">
                 Track-Ready Rentals
-              </span>
-            </div>
-
-            <div className="space-y-6">
-              <h1 className="font-bold text-4xl uppercase leading-[0.95] tracking-tight md:text-6xl lg:text-7xl xl:text-8xl">
-                Experience the
-                <span className="block text-primary">ultimate thrill</span>
-                of racing
+              </p>
+              <h1
+                className="max-w-5xl font-bold text-5xl uppercase leading-none tracking-tight sm:text-7xl xl:text-8xl"
+                id="home-hero-title"
+              >
+                Track cars.
+                <span className="block">Real track days.</span>
               </h1>
-              <p className="max-w-xl text-lg text-white/80 leading-relaxed md:text-xl">
+              <p className="mt-6 max-w-xl text-base text-white/90 leading-relaxed sm:mt-8 sm:text-lg">
                 Rent high-performance track cars from verified hosts. Book your dream car today and
                 feel the adrenaline rush on the world's best tracks.
               </p>
             </div>
-
-            <div className="flex flex-wrap gap-x-6 gap-y-3">
-              {benefits.map((benefit) => (
-                <div className="flex items-center gap-2 text-sm text-white/85" key={benefit}>
-                  <CheckCircle2 className="size-4 text-primary" />
-                  <span>{benefit}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Quick search */}
-            <form
-              className="flex w-full max-w-xl flex-col gap-2 rounded-xl border border-white/15 bg-black/40 p-2 backdrop-blur-md sm:flex-row sm:items-center"
-              onSubmit={handleSearch}
-            >
-              <div className="flex flex-1 items-center gap-2 px-3">
-                <Search className="size-5 shrink-0 text-white/60" />
+          </div>
+        </div>
+        <div className="container relative z-10 mx-auto -mt-10 px-4 sm:px-6">
+          <form
+            aria-label="Find a track car"
+            className="flex min-w-0 flex-col gap-3 rounded-lg border bg-background p-4 text-foreground sm:flex-row sm:items-center sm:gap-6 sm:p-5"
+            onSubmit={handleSearch}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-4">
+              <Search
+                aria-hidden="true"
+                className="hidden size-5 shrink-0 text-muted-foreground sm:block"
+              />
+              <div className="min-w-0 flex-1">
+                <label
+                  className="font-semibold text-xs uppercase tracking-wider"
+                  htmlFor="home-vehicle-search"
+                >
+                  Search vehicles
+                </label>
                 <input
-                  className="w-full bg-transparent py-3 text-white placeholder:text-white/50 focus:outline-none"
+                  className="mt-1 h-11 w-full min-w-0 rounded-sm bg-transparent text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  id="home-vehicle-search"
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by make, model, or track…"
+                  type="search"
                   value={searchQuery}
                 />
               </div>
-              <Button className="shrink-0" size="lg" type="submit">
-                <Car className="mr-2 size-5" />
-                Find Cars
-              </Button>
-            </form>
-          </div>
-        </div>
-
-        {/* Trusted-tracks marquee pinned to hero bottom */}
-        <div className="relative z-10 border-white/10 border-t bg-black/50 py-4 backdrop-blur-sm">
-          <div className="flex w-max animate-marquee items-center gap-12 pl-12">
-            {[...TRACKS, ...TRACKS].map((track, i) => (
-              <span
-                className="flex items-center gap-3 whitespace-nowrap font-medium font-mono text-sm text-white/50 uppercase tracking-widest"
-                key={`${track}-${i}`}
-              >
-                <Trophy className="size-4 text-primary/70" />
-                {track}
-              </span>
+            </div>
+            <Button className="min-h-12 shrink-0 sm:px-8" size="lg" type="submit">
+              Find Cars
+              <ArrowRight aria-hidden="true" className="ml-3 size-5" />
+            </Button>
+          </form>
+          <ul className="grid gap-3 py-6 text-muted-foreground text-sm sm:grid-cols-3 sm:gap-6 sm:py-8">
+            {benefits.map((benefit) => (
+              <li className="border-primary border-l-2 pl-3" key={benefit}>
+                {benefit}
+              </li>
             ))}
-          </div>
+          </ul>
+        </div>
+      </section>
+
+      <section aria-label="Tracks" className="border-b bg-muted/40">
+        <div className="container mx-auto flex flex-wrap gap-x-6 gap-y-2 px-4 py-5 text-muted-foreground text-xs sm:px-6">
+          {TRACKS.map((track) => (
+            <span key={track}>{track}</span>
+          ))}
         </div>
       </section>
 
       {/* How It Works */}
-      <section className="container mx-auto px-4 py-28 sm:px-6">
-        <Reveal className="mb-16 text-center">
-          <span className="font-medium font-mono text-primary text-xs uppercase tracking-[0.3em]">
+      <section className="container mx-auto px-4 py-12 sm:px-6 sm:py-20">
+        <div className="mb-8 sm:mb-12">
+          <span className="font-semibold text-primary text-xs uppercase tracking-[0.15em]">
             Simple Process
           </span>
-          <h2 className="mt-3 mb-4 font-bold text-3xl uppercase tracking-tight md:text-4xl lg:text-5xl">
+          <h2 className="mt-3 mb-4 text-balance font-bold text-2xl uppercase tracking-tight sm:text-3xl lg:text-4xl">
             How It Works
           </h2>
           <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
             Get on the track in three simple steps
           </p>
-        </Reveal>
+        </div>
         <div className="relative">
-          {/* Dashed racing line connecting the steps - desktop only */}
-          <div className="absolute top-[4.75rem] right-[16.66%] left-[16.66%] hidden border-border border-t-2 border-dashed md:block" />
-
           <div className="grid gap-8 md:grid-cols-3">
             {STEPS.map((step, i) => (
-              <Reveal delay={i * 120} key={step.title}>
-                <Card className="group relative h-full overflow-hidden border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/40 hover:shadow-[0_24px_48px_-16px_rgba(0,0,0,0.3)]">
-                  {/* top accent */}
-                  <div className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-primary transition-transform duration-300 group-hover:scale-x-100" />
-                  {/* Ghosted step numeral watermark */}
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute -top-4 right-2 select-none font-bold text-7xl text-foreground/[0.06] text-stroke leading-none transition-colors duration-300 group-hover:text-primary/15 md:text-8xl"
-                  >
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <CardContent className="relative p-8">
-                    <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15 transition-all duration-300 group-hover:scale-105 group-hover:bg-primary group-hover:text-primary-foreground group-hover:ring-primary">
-                      <step.icon className="size-8" />
-                    </div>
+              <div key={step.title}>
+                <Card className="h-full border bg-card shadow-none">
+                  <CardContent className="p-5 sm:p-6">
+                    <step.icon className="mb-5 size-6 text-primary" />
                     <span className="font-medium font-mono text-muted-foreground text-xs uppercase tracking-[0.25em]">
                       Step {String(i + 1).padStart(2, "0")}
                     </span>
@@ -265,27 +243,26 @@ export default function HomePage() {
                     <p className="text-muted-foreground leading-relaxed">{step.body}</p>
                   </CardContent>
                 </Card>
-              </Reveal>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
       {/* Featured Vehicles - light garage */}
-      <section className="relative overflow-hidden bg-muted/40 py-24">
-        <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_85%_0%,rgba(239,28,37,0.07),transparent_55%)]" />
+      <section className="border-y bg-muted/40 py-12 sm:py-20">
         <div className="container relative mx-auto px-4 sm:px-6">
-          <Reveal className="mb-16 text-center">
-            <span className="font-medium font-mono text-primary text-xs uppercase tracking-[0.3em]">
+          <div className="mb-8 sm:mb-12">
+            <span className="font-semibold text-primary text-xs uppercase tracking-[0.15em]">
               The Garage
             </span>
-            <h2 className="mt-3 mb-4 font-bold text-3xl uppercase tracking-tight md:text-4xl lg:text-5xl">
+            <h2 className="mt-3 mb-4 text-balance font-bold text-2xl uppercase tracking-tight sm:text-3xl lg:text-4xl">
               Premium Track Vehicles
             </h2>
             <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
               Hand-picked selection of top-rated track cars from verified hosts
             </p>
-          </Reveal>
+          </div>
           {vehiclesData ? (
             featuredVehicles.length === 0 ? (
               <div className="py-16 text-center">
@@ -293,10 +270,10 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="grid auto-rows-fr gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {featuredVehicles.slice(0, 3).map((vehicle: any, i: number) => (
-                  <Reveal delay={i * 120} key={vehicle.id}>
+                {featuredVehicles.slice(0, 3).map((vehicle: any) => (
+                  <div key={vehicle.id}>
                     <VehicleCard {...vehicle} />
-                  </Reveal>
+                  </div>
                 ))}
               </div>
             )
@@ -306,7 +283,7 @@ export default function HomePage() {
               <p className="text-muted-foreground">Loading featured vehicles...</p>
             </div>
           )}
-          <div className="mt-16 text-center">
+          <div className="mt-8 text-center">
             <Link href="/vehicles">
               <Button className="group" size="lg">
                 View All Vehicles
@@ -318,17 +295,17 @@ export default function HomePage() {
       </section>
 
       {/* About Section */}
-      <section className="container mx-auto overflow-x-clip px-4 py-28 sm:px-6">
-        <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+      <section className="container mx-auto px-4 py-12 sm:px-6 sm:py-20">
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-12">
           {/* Text Content */}
-          <Reveal className="space-y-6" from="left">
-            <span className="font-medium font-mono text-primary text-xs uppercase tracking-[0.3em]">
+          <div className="space-y-6">
+            <span className="font-semibold text-primary text-xs uppercase tracking-[0.15em]">
               Who We Are
             </span>
-            <h2 className="font-bold text-3xl uppercase tracking-tight md:text-4xl lg:text-5xl">
+            <h2 className="text-balance font-bold text-2xl uppercase tracking-tight sm:text-3xl lg:text-4xl">
               Your Gateway to Track Day Excellence
             </h2>
-            <div className="space-y-5 text-lg text-muted-foreground leading-relaxed md:text-xl">
+            <div className="space-y-4 text-base text-muted-foreground leading-relaxed sm:text-lg">
               <p>
                 Renegade Rentals connects passionate drivers with high-performance track cars from
                 verified hosts. Whether you're a seasoned racer looking to experience a new vehicle
@@ -341,11 +318,11 @@ export default function HomePage() {
                 performance.
               </p>
             </div>
-          </Reveal>
+          </div>
 
           {/* Video Content */}
-          <Reveal from="right">
-            <div className="relative aspect-video overflow-hidden rounded-xl bg-muted shadow-[0_30px_60px_-20px_rgba(0,0,0,0.4)] ring-1 ring-border">
+          <div>
+            <div className="relative aspect-video overflow-hidden rounded-lg border bg-muted">
               {videoError || !promoVideoUrl ? (
                 <Image
                   alt="Racing on track"
@@ -368,54 +345,31 @@ export default function HomePage() {
                 </video>
               )}
             </div>
-          </Reveal>
+          </div>
         </div>
       </section>
 
       {/* CTA Section */}
       <section className="container mx-auto px-4 sm:px-6">
-        <Reveal>
-          <div className="relative overflow-hidden rounded-2xl bg-zinc-950 p-12 text-center md:p-20">
-            {/* Cinematic background image */}
-            <Image
-              alt=""
-              className="object-cover object-center opacity-35"
-              fill
-              sizes="(max-width: 1280px) 100vw, 1280px"
-              src="/images/clement-delacre-JuEQI7nssh0-unsplash.jpg"
-            />
-            {/* Overlays: darken + red speed glow */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/50" />
-            <div className="absolute inset-0 bg-[radial-gradient(90%_130%_at_50%_120%,rgba(239,28,37,0.45),transparent_60%)]" />
-
-            {/* Checkered-flag accent strip */}
-            <div className="absolute inset-x-0 top-0 h-3 opacity-25 [background-image:conic-gradient(#fff_25%,transparent_0_50%,#fff_0_75%,transparent_0)] [background-size:14px_14px]" />
-
-            {/* Shine sweep */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute top-0 left-0 h-full w-1/3 animate-shine-sweep bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            </div>
-
+        <div>
+          <div className="relative overflow-hidden rounded-lg bg-zinc-950 px-5 py-10 text-center text-background sm:p-12">
             <div className="relative z-10 text-white">
               <div className="mb-5 flex items-center justify-center gap-3">
                 <span className="h-px w-8 bg-primary" />
-                <span className="font-medium font-mono text-primary text-xs uppercase tracking-[0.3em]">
+                <span className="font-semibold text-primary text-xs uppercase tracking-[0.15em]">
                   Start Your Engine
                 </span>
                 <span className="h-px w-8 bg-primary" />
               </div>
-              <h2 className="mb-6 font-bold text-4xl uppercase leading-[0.95] tracking-tight md:text-5xl lg:text-6xl">
+              <h2 className="mb-4 text-balance font-bold text-3xl uppercase leading-tight tracking-tight sm:text-4xl">
                 Ready to <span className="text-primary">Race?</span>
               </h2>
-              <p className="mx-auto mb-10 max-w-2xl text-lg text-white/80 leading-relaxed md:text-xl">
+              <p className="mx-auto mb-6 max-w-2xl text-base text-white/80 leading-relaxed sm:text-lg">
                 Experience the thrill of track car rentals. Start your journey today.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
                 <Link href="/vehicles">
-                  <Button
-                    className="group w-full bg-white text-zinc-950 hover:bg-white/90 sm:w-auto"
-                    size="lg"
-                  >
+                  <Button className="group w-full sm:w-auto" size="lg">
                     <Car className="mr-2 size-5" />
                     Browse Available Vehicles
                     <ArrowRight className="ml-2 size-4 transition-transform group-hover:translate-x-1" />
@@ -423,7 +377,7 @@ export default function HomePage() {
                 </Link>
                 <Link href="/host/dashboard">
                   <Button
-                    className="w-full border-white/30 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 sm:w-auto"
+                    className="w-full border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white sm:w-auto"
                     size="lg"
                     variant="outline"
                   >
@@ -434,7 +388,7 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-        </Reveal>
+        </div>
       </section>
     </div>
   )

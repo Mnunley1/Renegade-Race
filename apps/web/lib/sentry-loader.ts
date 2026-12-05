@@ -1,29 +1,42 @@
-/**
- * Conditionally loads Sentry based on cookie consent
- * This function initializes Sentry only if user has consented to cookies
- */
+import { isDiagnosticsAllowed, subscribeCookieConsent } from "./cookie-consent"
 
+let sdk: typeof import("../sentry.client.config") | undefined
+let generation = 0
+
+export function stopSentry() {
+  generation++
+  sdk?.disableSentry()
+}
+
+/** A lazy import must not turn an earlier permission into a later authorization. */
 export async function loadSentry() {
-  // Only load Sentry if user has consented to cookies
-  if (typeof window === "undefined") {
+  if (
+    typeof window === "undefined" ||
+    !process.env.NEXT_PUBLIC_SENTRY_DSN ||
+    !isDiagnosticsAllowed()
+  )
     return
-  }
-
+  const requestedGeneration = generation
   try {
-    const consentKey = "cookie-consent"
-    const stored = localStorage.getItem(consentKey)
-
-    if (stored) {
-      const data = JSON.parse(stored)
-      // Only load Sentry if user has accepted cookies
-      if (data.status === "accepted") {
-        // Dynamically import and initialize Sentry
-        const { initSentry } = await import("../sentry.client.config")
-        initSentry()
-      }
-    }
+    const loaded = await import("../sentry.client.config")
+    sdk = loaded
+    if (requestedGeneration !== generation || !isDiagnosticsAllowed()) return
+    loaded.initSentry()
   } catch {
-    // If there's an error reading consent, don't load Sentry
-    // This is a fail-safe to respect user privacy
+    // Optional diagnostics failure must not break browsing, authentication or payment.
+    stopSentry()
+  }
+}
+
+export function startSentryConsentSync() {
+  const sync = () => {
+    if (isDiagnosticsAllowed()) void loadSentry()
+    else stopSentry()
+  }
+  const unsubscribe = subscribeCookieConsent(sync)
+  sync()
+  return () => {
+    unsubscribe()
+    stopSentry()
   }
 }

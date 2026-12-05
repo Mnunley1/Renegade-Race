@@ -70,7 +70,7 @@ vi.mock("@workspace/ui/components/sonner", () => ({ Toaster: () => null }))
 vi.mock("next-themes", () => ({
   ThemeProvider: ({ children }: { children: ReactNode }) => children,
 }))
-vi.mock("@/lib/sentry-loader", () => ({ loadSentry: vi.fn() }))
+vi.mock("@/lib/sentry-loader", () => ({ startSentryConsentSync: vi.fn(() => vi.fn()) }))
 
 function AccountPage() {
   return (

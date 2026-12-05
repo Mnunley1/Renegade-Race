@@ -36,14 +36,14 @@ export function ChartWrapper({
 }: ChartWrapperProps) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+      <CardHeader className="flex flex-col items-start justify-between gap-3 space-y-0 pb-4 xl:flex-row xl:items-center">
         <CardTitle className="font-semibold text-base">{title}</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {onGranularityChange && (
             <div className="flex rounded-md border">
               {granularities.map((g) => (
                 <Button
-                  className="h-7 rounded-none px-2 text-xs first:rounded-l-md last:rounded-r-md"
+                  className="min-h-11 rounded-none px-2 text-xs first:rounded-l-md last:rounded-r-md"
                   key={g}
                   onClick={() => onGranularityChange(g)}
                   size="sm"
@@ -58,7 +58,7 @@ export function ChartWrapper({
             <div className="flex rounded-md border">
               {dateRanges.map((r) => (
                 <Button
-                  className="h-7 rounded-none px-2 text-xs first:rounded-l-md last:rounded-r-md"
+                  className="min-h-11 rounded-none px-2 text-xs first:rounded-l-md last:rounded-r-md"
                   key={r.value}
                   onClick={() => onDateRangeChange(r.value)}
                   size="sm"

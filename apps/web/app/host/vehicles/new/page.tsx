@@ -363,7 +363,7 @@ export default function CreateVehiclePage() {
   // Show loading or redirect if onboarding not complete
   if (!onboardingStatus || onboardingStatus.status !== "completed") {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -377,7 +377,7 @@ export default function CreateVehiclePage() {
   // Show loading state while tracks are loading
   if (tracks === undefined) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -397,7 +397,7 @@ export default function CreateVehiclePage() {
   ]
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-8">
         <Link href="/host/vehicles/list">
           <Button size="sm" variant="ghost">
@@ -405,7 +405,7 @@ export default function CreateVehiclePage() {
             Back to Vehicles
           </Button>
         </Link>
-        <h1 className="mt-4 font-bold text-3xl">List Your Vehicle</h1>
+        <h1 className="mt-4 break-words font-bold text-3xl">List Your Vehicle</h1>
         <p className="mt-2 text-muted-foreground">
           Add your track car to the platform and start earning rental income
         </p>
@@ -704,7 +704,7 @@ export default function CreateVehiclePage() {
               </div>
             </div>
 
-            <div className="flex justify-between gap-4 pt-4">
+            <div className="flex flex-wrap justify-between gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
               <Button onClick={() => setCurrentStep(1)} variant="outline">
                 <ArrowLeft className="mr-2 size-4" />
                 Back
@@ -833,7 +833,7 @@ export default function CreateVehiclePage() {
               </div>
             </div>
 
-            <div className="flex justify-between gap-4 pt-4">
+            <div className="flex flex-wrap justify-between gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
               <Button onClick={() => setCurrentStep(2)} variant="outline">
                 <ArrowLeft className="mr-2 size-4" />
                 Back
@@ -945,7 +945,7 @@ export default function CreateVehiclePage() {
               </div>
             </div>
 
-            <div className="flex justify-between gap-4 pt-4">
+            <div className="flex flex-wrap justify-between gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
               <Button onClick={() => setCurrentStep(3)} variant="outline">
                 <ArrowLeft className="mr-2 size-4" />
                 Back
@@ -1041,7 +1041,7 @@ export default function CreateVehiclePage() {
               </div>
             </div>
 
-            <div className="flex justify-between gap-4 pt-4">
+            <div className="flex flex-wrap justify-between gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
               <Button onClick={() => setCurrentStep(4)} variant="outline">
                 <ArrowLeft className="mr-2 size-4" />
                 Back

@@ -23,12 +23,14 @@ export function DataTablePagination({
   const end = Math.min((page + 1) * pageSize, totalItems)
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <p className="text-muted-foreground text-sm">
         {totalItems > 0 ? `Showing ${start}-${end} of ${totalItems} results` : "No results"}
       </p>
       <div className="flex items-center gap-2">
         <Button
+          aria-label="Previous page"
+          className="size-11"
           disabled={page === 0}
           onClick={() => onPageChange(page - 1)}
           size="sm"
@@ -41,6 +43,8 @@ export function DataTablePagination({
           {totalPages > 0 ? ` of ${totalPages}` : ""}
         </span>
         <Button
+          aria-label="Next page"
+          className="size-11"
           disabled={!hasMore && page >= totalPages - 1}
           onClick={() => onPageChange(page + 1)}
           size="sm"

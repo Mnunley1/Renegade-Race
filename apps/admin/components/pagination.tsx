@@ -33,12 +33,13 @@ export function Pagination({
   }
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div className="text-muted-foreground text-sm">
         Page {currentPage} of {totalPages || 1}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex max-w-full flex-wrap items-center gap-2">
         <Button
+          className="min-h-11"
           disabled={currentPage === 1}
           onClick={() => onPageChange(currentPage - 1)}
           size="sm"
@@ -50,7 +51,12 @@ export function Pagination({
 
         {startPage > 1 && (
           <>
-            <Button onClick={() => onPageChange(1)} size="sm" variant="outline">
+            <Button
+              className="min-h-11"
+              onClick={() => onPageChange(1)}
+              size="sm"
+              variant="outline"
+            >
               1
             </Button>
             {startPage > 2 && <span className="text-muted-foreground">...</span>}
@@ -59,6 +65,7 @@ export function Pagination({
 
         {pages.map((page) => (
           <Button
+            className="min-h-11"
             key={page}
             onClick={() => onPageChange(page)}
             size="sm"
@@ -71,13 +78,19 @@ export function Pagination({
         {endPage < totalPages && (
           <>
             {endPage < totalPages - 1 && <span className="text-muted-foreground">...</span>}
-            <Button onClick={() => onPageChange(totalPages)} size="sm" variant="outline">
+            <Button
+              className="min-h-11"
+              onClick={() => onPageChange(totalPages)}
+              size="sm"
+              variant="outline"
+            >
               {totalPages}
             </Button>
           </>
         )}
 
         <Button
+          className="min-h-11"
           disabled={currentPage >= totalPages}
           onClick={() => onPageChange(currentPage + 1)}
           size="sm"
@@ -88,7 +101,7 @@ export function Pagination({
         </Button>
 
         {hasMore && onLoadMore && (
-          <Button onClick={onLoadMore} size="sm" variant="outline">
+          <Button className="min-h-11" onClick={onLoadMore} size="sm" variant="outline">
             Load More
           </Button>
         )}

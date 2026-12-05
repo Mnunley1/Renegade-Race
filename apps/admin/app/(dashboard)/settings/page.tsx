@@ -14,6 +14,7 @@ import { useMutation, useQuery } from "convex/react"
 import { DollarSign, Loader2, Save, Settings as SettingsIcon, Users } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { PageHeader } from "@/components/page-header"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
 
@@ -135,13 +136,11 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="container mx-auto py-8">
-      <div className="mb-8">
-        <h1 className="font-bold text-3xl">Platform Settings</h1>
-        <p className="mt-2 text-muted-foreground">
-          Manage platform fee structure and early adopter promo
-        </p>
-      </div>
+    <div className="min-w-0 space-y-6">
+      <PageHeader
+        description="Manage platform fee structure and early adopter promo"
+        title="Platform Settings"
+      />
 
       <Card>
         <CardHeader>
@@ -202,7 +201,7 @@ export default function SettingsPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-4 pt-4">
+          <div className="flex flex-wrap justify-end gap-3 pt-4">
             <Button className="min-w-[120px]" disabled={isSaving} onClick={handleSave}>
               {isSaving ? (
                 <>
@@ -276,7 +275,7 @@ export default function SettingsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-3 pt-2">
+          <div className="flex flex-col justify-end gap-3 pt-2 sm:flex-row sm:flex-wrap">
             <Button
               disabled={isBackfilling}
               onClick={handleBackfill}

@@ -99,24 +99,24 @@ function AdminSignInPageContent() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-muted/30 px-4 py-8 sm:py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <div className="mb-4 flex justify-center">
             <Image
               alt="Renegade Rentals Logo"
               className="rounded-full"
-              height={120}
+              height={64}
               priority
               src="/logo.png"
-              width={120}
+              width={64}
             />
           </div>
           <h1 className="mb-2 font-bold text-3xl">Admin Portal</h1>
           <p className="text-muted-foreground text-sm">Sign in to access the admin dashboard</p>
         </div>
 
-        <Card className="border-2 bg-card shadow-xl transition-none hover:shadow-xl">
+        <Card className="border bg-card shadow-none">
           <CardHeader>
             <CardTitle>Admin Sign In</CardTitle>
             <CardDescription>Enter your admin credentials to continue</CardDescription>
@@ -161,7 +161,8 @@ function AdminSignInPageContent() {
                     value={password}
                   />
                   <button
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-ring"
                     onClick={(e) => {
                       e.preventDefault()
                       setShowPassword(!showPassword)
@@ -189,17 +190,17 @@ export default function AdminSignInPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center p-4">
+        <div className="flex min-h-dvh items-center justify-center bg-muted/30 px-4 py-8 sm:py-12">
           <div className="w-full max-w-md space-y-6">
             <div className="text-center">
               <div className="mb-4 flex justify-center">
                 <Image
                   alt="Renegade Rentals Logo"
                   className="rounded-full"
-                  height={120}
+                  height={64}
                   priority
                   src="/logo.png"
-                  width={120}
+                  width={64}
                 />
               </div>
               <h1 className="mb-2 font-bold text-3xl">Admin Portal</h1>

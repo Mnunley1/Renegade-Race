@@ -1,8 +1,6 @@
 "use client"
 
 import { MessageSquare } from "lucide-react"
-import type { RefObject } from "react"
-import { useState } from "react"
 import type { Id } from "@/lib/convex"
 import type { MessageData } from "./message-bubble"
 import { MessageBubble } from "./message-bubble"
@@ -13,7 +11,6 @@ interface MessageListProps {
   isPending: boolean
   pendingRecipientName?: string | null
   pendingVehicleLabel?: string | null
-  messagesEndRef: RefObject<HTMLDivElement | null>
   editingMessage: string | null
   editMessageContent: string
   isEditingMessage: boolean
@@ -41,6 +38,7 @@ function getDateLabel(timestamp: number): string {
     weekday: "long",
     month: "long",
     day: "numeric",
+    ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" as const } : {}),
   })
 }
 
@@ -60,7 +58,6 @@ export function MessageList({
   isPending,
   pendingRecipientName,
   pendingVehicleLabel,
-  messagesEndRef,
   editingMessage,
   editMessageContent,
   isEditingMessage,
@@ -73,15 +70,13 @@ export function MessageList({
   onReply,
   canEditMessage,
 }: MessageListProps) {
-  const [hoveredMessage, setHoveredMessage] = useState<string | null>(null)
-
   if (isPending) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-center">
-          <MessageSquare className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+      <div className="flex min-h-full items-center justify-center px-3 py-8">
+        <div className="max-w-sm text-center">
+          <MessageSquare aria-hidden="true" className="mx-auto mb-4 size-8 text-muted-foreground" />
           <h3 className="mb-2 font-semibold text-foreground text-lg">Start a conversation</h3>
-          <p className="mb-4 text-muted-foreground text-sm">
+          <p className="mb-4 break-words text-muted-foreground text-sm">
             Send your first message to {pendingRecipientName || "this user"} about the{" "}
             {pendingVehicleLabel || "vehicle"}.
           </p>
@@ -90,9 +85,17 @@ export function MessageList({
     )
   }
 
-  if (messages && messages.length > 0) {
+  if (messages === undefined) {
     return (
-      <div className="space-y-4">
+      <output className="block py-8 text-center text-muted-foreground text-sm">
+        Loading messages...
+      </output>
+    )
+  }
+
+  if (messages.length > 0) {
+    return (
+      <div className="space-y-3">
         {messages.map((message: MessageData, index: number) => {
           const prevMessage = messages[index - 1]
           const showDateDivider =
@@ -101,19 +104,18 @@ export function MessageList({
           return (
             <div key={message._id}>
               {showDateDivider && (
-                <div className="flex items-center gap-4 py-2">
-                  <div className="h-px flex-1 bg-border" />
-                  <span className="font-medium text-muted-foreground text-xs">
+                <div className="flex items-center gap-4 py-3">
+                  <div className="h-px min-w-0 flex-1 bg-border" />
+                  <span className="shrink-0 font-medium text-muted-foreground text-xs">
                     {getDateLabel(message.createdAt)}
                   </span>
-                  <div className="h-px flex-1 bg-border" />
+                  <div className="h-px min-w-0 flex-1 bg-border" />
                 </div>
               )}
               <MessageBubble
                 canEdit={canEditMessage(message)}
                 editContent={editMessageContent}
                 isEditing={editingMessage === message._id}
-                isHovered={hoveredMessage === message._id}
                 isOwn={message.senderId === currentUserId}
                 isSavingEdit={isEditingMessage}
                 message={message}
@@ -122,23 +124,20 @@ export function MessageList({
                 onDelete={onDelete}
                 onEdit={onEdit}
                 onEditContentChange={onEditContentChange}
-                onMouseEnter={() => setHoveredMessage(message._id)}
-                onMouseLeave={() => setHoveredMessage(null)}
                 onReply={onReply}
                 onSaveEdit={onSaveEdit}
               />
             </div>
           )
         })}
-        <div ref={messagesEndRef} />
       </div>
     )
   }
 
   return (
-    <div className="flex h-full items-center justify-center">
-      <div className="text-center">
-        <MessageSquare className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+    <div className="flex min-h-full items-center justify-center px-3 py-8">
+      <div className="max-w-sm text-center">
+        <MessageSquare aria-hidden="true" className="mx-auto mb-4 size-8 text-muted-foreground" />
         <h3 className="mb-2 font-semibold text-foreground text-lg">No messages yet</h3>
         <p className="text-muted-foreground text-sm">
           Start the conversation by sending a message.

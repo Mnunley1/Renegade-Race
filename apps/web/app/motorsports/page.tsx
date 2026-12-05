@@ -309,7 +309,9 @@ export default function MotorsportsPage() {
               Motorsports Network
             </span>
           </div>
-          <h1 className="font-bold text-4xl tracking-tight md:text-5xl">The Grid</h1>
+          <h1 className="break-words font-bold text-3xl tracking-tight sm:text-4xl md:text-5xl">
+            The Grid
+          </h1>
           <p className="max-w-xl text-lg text-muted-foreground">{roleSubtitle}</p>
         </div>
         {user && (
@@ -376,7 +378,7 @@ export default function MotorsportsPage() {
       <div className="mb-6 flex w-fit max-w-full flex-wrap rounded-full border bg-muted/50 p-1">
         <button
           className={cn(
-            "flex items-center gap-2 rounded-full px-5 py-2 font-medium text-sm transition-colors",
+            "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 font-medium text-sm transition-colors",
             view === "teams"
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"
@@ -390,7 +392,7 @@ export default function MotorsportsPage() {
         </button>
         <button
           className={cn(
-            "flex items-center gap-2 rounded-full px-5 py-2 font-medium text-sm transition-colors",
+            "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 font-medium text-sm transition-colors",
             view === "drivers"
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"

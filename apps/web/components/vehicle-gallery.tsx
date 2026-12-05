@@ -77,18 +77,18 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
   // No images placeholder
   if (validImages.length === 0) {
     return (
-      <div className="relative mb-8 w-full">
+      <div className="relative w-full">
         <div
           className={cn(
-            "relative flex aspect-[16/9] w-full items-center",
+            "relative flex min-h-40 w-full items-center border border-dashed p-6 sm:min-h-48",
             "justify-center overflow-hidden rounded-xl bg-muted"
           )}
         >
           <div className="flex flex-col items-center gap-4 text-center">
-            <Car className="size-16 text-muted-foreground/40" />
+            <Car aria-hidden="true" className="size-10 text-muted-foreground/40" />
             <div className="space-y-1">
               <p className="font-medium text-lg text-muted-foreground">No images available</p>
-              <p className="text-muted-foreground text-sm">{vehicleName}</p>
+              <p className="sr-only">{vehicleName}</p>
             </div>
           </div>
         </div>
@@ -103,8 +103,8 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
   return (
     <>
       {validImages.length === 1 ? (
-        <div className="relative mb-8 w-full">
-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl">
+        <div className="relative w-full">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl sm:aspect-[16/10]">
             <button
               aria-label={`View ${vehicleName} in full screen`}
               className={cn(
@@ -120,7 +120,7 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
                 fill
                 priority
                 quality={85}
-                sizes="100vw"
+                sizes="(max-width: 1023px) 100vw, 65vw"
                 src={validImages[0]}
               />
             </button>
@@ -129,17 +129,16 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
       ) : (
         <>
           {/* Hero Grid */}
-          <div className="relative mb-8 w-full">
+          <div className="relative w-full">
             <div
               className={cn(
-                "grid gap-2 overflow-hidden rounded-xl",
+                "grid aspect-[4/3] gap-2 overflow-hidden rounded-xl sm:aspect-[16/10]",
                 gridImages.length >= 5
-                  ? "grid-cols-4 grid-rows-2"
+                  ? "grid-cols-1 sm:grid-cols-4 sm:grid-rows-2"
                   : gridImages.length >= 3
-                    ? "grid-cols-3 grid-rows-2"
-                    : "grid-cols-2"
+                    ? "grid-cols-1 sm:grid-cols-3 sm:grid-rows-2"
+                    : "grid-cols-1 sm:grid-cols-2"
               )}
-              style={{ height: "clamp(300px, 50vw, 520px)" }}
             >
               {/* Main large image */}
               <button
@@ -150,10 +149,10 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
                   "focus:outline-none focus:ring-2 focus:ring-ring",
                   "focus:ring-inset",
                   gridImages.length >= 5
-                    ? "col-span-2 row-span-2"
+                    ? "col-span-full row-span-full sm:col-span-2 sm:row-span-2"
                     : gridImages.length >= 3
-                      ? "col-span-2 row-span-2"
-                      : "row-span-1"
+                      ? "col-span-full row-span-full sm:col-span-2 sm:row-span-2"
+                      : "col-span-full row-span-full sm:col-span-1 sm:row-span-1"
                 )}
                 onClick={(event) => openGallery(0, event.currentTarget)}
                 type="button"
@@ -177,7 +176,7 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
                   <button
                     aria-label={`View ${vehicleName} image ${realIndex + 1} in full screen`}
                     className={cn(
-                      "relative overflow-hidden",
+                      "relative hidden overflow-hidden sm:block",
                       "cursor-pointer transition-opacity hover:opacity-95",
                       "focus:outline-none focus:ring-2 focus:ring-ring",
                       "focus:ring-inset"
@@ -212,10 +211,10 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
             </div>
 
             {/* Show all photos button */}
-            {validImages.length > 2 && (
+            {validImages.length > 1 && (
               <Button
                 className={cn(
-                  "absolute right-4 bottom-4",
+                  "absolute right-3 bottom-3 max-w-[calc(100%-1.5rem)] whitespace-normal",
                   "bg-white/90 text-foreground shadow-md backdrop-blur-sm",
                   "hover:bg-white"
                 )}
@@ -241,7 +240,7 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
         <DialogContent
           aria-describedby={undefined}
           className={cn(
-            "h-[100dvh] max-h-[100dvh] max-w-[100vw] rounded-none [&>button:last-child]:hidden",
+            "h-[100dvh] max-h-[100dvh] w-screen max-w-[100vw] rounded-none [&>button:last-child]:hidden",
             "border-none bg-black/95 p-0 shadow-none",
             "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
             "data-[state=closed]:animate-out data-[state=open]:animate-in"
@@ -257,7 +256,7 @@ function ResolvedGallery({ images, vehicleName }: VehicleGalleryProps) {
             <div
               className={cn(
                 "absolute top-0 right-0 left-0 z-50",
-                "flex items-center justify-between p-4"
+                "flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4"
               )}
             >
               {validImages.length > 1 && selectedIndex !== null && (

@@ -160,8 +160,11 @@ export default function UserAnalyticsPage() {
               ) : (
                 <div className="space-y-3">
                   {topRenters.map((user, index) => (
-                    <div className="flex items-center justify-between border-b pb-3" key={user._id}>
-                      <div className="flex items-center gap-3">
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+                      key={user._id}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary text-sm">
                           {index + 1}
                         </span>
@@ -200,8 +203,11 @@ export default function UserAnalyticsPage() {
               ) : (
                 <div className="space-y-3">
                   {topHosts.map((user, index) => (
-                    <div className="flex items-center justify-between border-b pb-3" key={user._id}>
-                      <div className="flex items-center gap-3">
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+                      key={user._id}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary text-sm">
                           {index + 1}
                         </span>

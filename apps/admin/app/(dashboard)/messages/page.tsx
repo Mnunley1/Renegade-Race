@@ -15,6 +15,7 @@ import { useMutation, useQuery } from "convex/react"
 import { Loader2, MessageSquare, Search, Send, User } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { PageHeader } from "@/components/page-header"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
@@ -66,10 +67,7 @@ export default function MessagesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-bold text-3xl">Direct Messages</h1>
-        <p className="mt-2 text-muted-foreground">Send direct messages to users</p>
-      </div>
+      <PageHeader description="Send direct messages to users" title="Direct Messages" />
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
@@ -103,9 +101,9 @@ export default function MessagesPage() {
                   >
                     <div className="flex items-center gap-2">
                       <User className="size-4 text-muted-foreground" />
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
                         <p className="font-medium">{user.name}</p>
-                        <p className="text-muted-foreground text-sm">
+                        <p className="break-all text-muted-foreground text-sm">
                           {user.email || user.externalId}
                         </p>
                       </div>

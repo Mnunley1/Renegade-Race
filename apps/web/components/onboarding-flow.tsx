@@ -762,7 +762,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-4 pt-4">
+              <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button
                   disabled={!isVehicleFormValid() || isSubmittingVehicle}
                   onClick={handleVehicleContinue}
@@ -861,7 +861,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-4 pt-4">
+              <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button
                   disabled={(photosRequired && images.length === 0) || isSubmittingPhotos}
                   onClick={handlePhotosContinue}
@@ -999,7 +999,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-4 pt-4">
+              <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button disabled={isSubmittingAmenities} onClick={handleAmenitiesContinue}>
                   {isSubmittingAmenities ? (
                     <>
@@ -1128,7 +1128,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-4 pt-4">
+              <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button disabled={isSubmittingAvailability} onClick={handleAvailabilityContinue}>
                   {isSubmittingAvailability ? (
                     <>
@@ -1267,7 +1267,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-4 pt-4">
+              <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button
                   disabled={!(acknowledged && termsAccepted) || isSubmittingSafety}
                   onClick={handleSafetySubmit}

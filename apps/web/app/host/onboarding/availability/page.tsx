@@ -110,9 +110,9 @@ export default function AvailabilityPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-4 md:py-16">
+    <div className="container mx-auto w-full min-w-0 max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-4 md:mb-8">
-        <h1 className="mb-2 font-bold text-3xl">Availability</h1>
+        <h1 className="mb-2 break-words font-bold text-3xl">Availability</h1>
         <p className="text-muted-foreground">
           Set when your vehicle is available for rent. You can update this anytime from your
           dashboard.
@@ -217,7 +217,7 @@ export default function AvailabilityPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-4 pt-4">
+          <div className="flex flex-wrap justify-end gap-3 pt-4 [&>button]:min-w-0 [&>button]:flex-1 sm:[&>button]:flex-none">
             <Button disabled={isSubmitting} onClick={handleContinue}>
               {isSubmitting ? (
                 <>

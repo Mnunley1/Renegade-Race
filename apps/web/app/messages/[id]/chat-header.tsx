@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
 import { cn } from "@workspace/ui/lib/utils"
-import { Archive, Calendar, Car, MoreVertical, Trash2 } from "lucide-react"
+import { Archive, ArrowLeft, Calendar, Car, MoreVertical, Trash2 } from "lucide-react"
 import Link from "next/link"
 import Image from "@/components/public-image"
 import { UserAvatar } from "@/components/user-avatar"
@@ -45,8 +45,8 @@ interface ChatHeaderProps {
   vehicleHref?: string | null
   bookingHref?: string | null
   reservation?: ReservationInfo | null
-  coachProfile?: CoachProfileInfo | null
   seatAnnouncementId?: string | null
+  coachProfile?: CoachProfileInfo | null
   isPending: boolean
   onArchive: () => void
   onDelete: () => void
@@ -96,15 +96,20 @@ export function ChatHeader({
   })()
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center space-x-3">
+    <div className="min-w-0 space-y-3">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <Button asChild className="size-11 shrink-0" size="icon" variant="ghost">
+            <Link aria-label="Back to messages" href="/messages">
+              <ArrowLeft aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
           {/* Lead with the vehicle photo when present; person avatar as a badge */}
           {vehicleImageKey ? (
             <div className="relative flex-shrink-0">
               <Image
                 alt={typeof subtitle === "string" ? subtitle : name}
-                className="h-12 w-12 rounded-lg object-cover"
+                className="size-10 rounded-lg object-cover sm:size-12"
                 height={48}
                 src={r2Url(vehicleImageKey)}
                 width={48}
@@ -121,30 +126,26 @@ export function ChatHeader({
           ) : (
             <UserAvatar imageUrl={avatarUrl} name={name} size="md" />
           )}
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="truncate font-semibold text-foreground">{name}</h2>
-              {statusMeta && (
-                <span
-                  className={cn(
-                    "flex-shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] leading-none",
-                    statusMeta.className
-                  )}
-                >
-                  {statusMeta.label}
-                </span>
-              )}
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h1 className="line-clamp-2 break-words font-semibold text-base text-foreground sm:text-lg">
+                {name}
+              </h1>
             </div>
-            <p className="truncate text-muted-foreground text-sm">
+            <p className="mt-0.5 line-clamp-2 break-words text-muted-foreground text-xs sm:text-sm">
               {subtitle}
-              {dateRange && <span className="text-muted-foreground"> · {dateRange}</span>}
             </p>
           </div>
         </div>
         {!isPending && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button aria-label="Conversation options" size="sm" variant="ghost">
+              <Button
+                aria-label="Conversation options"
+                className="size-11 shrink-0"
+                size="icon"
+                variant="ghost"
+              >
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -163,10 +164,16 @@ export function ChatHeader({
       </div>
 
       {/* Quick actions to the listing and booking */}
-      {(vehicleHref || bookingHref) && (
-        <div className="flex flex-wrap gap-2">
+      {(vehicleHref || bookingHref || dateRange || statusMeta) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3">
+          {statusMeta && (
+            <span className={cn("rounded-md px-2 py-1 font-medium text-xs", statusMeta.className)}>
+              {statusMeta.label}
+            </span>
+          )}
+          {dateRange && <p className="break-words text-muted-foreground text-xs">{dateRange}</p>}
           {vehicleHref && (
-            <Button asChild size="sm" variant="outline">
+            <Button asChild className="min-h-11" size="sm" variant="outline">
               <Link href={vehicleHref}>
                 <Car className="mr-1.5 h-3.5 w-3.5" />
                 View listing
@@ -174,7 +181,7 @@ export function ChatHeader({
             </Button>
           )}
           {bookingHref && (
-            <Button asChild size="sm" variant="outline">
+            <Button asChild className="min-h-11" size="sm" variant="outline">
               <Link href={bookingHref}>
                 <Calendar className="mr-1.5 h-3.5 w-3.5" />
                 View booking

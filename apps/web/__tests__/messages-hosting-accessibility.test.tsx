@@ -50,6 +50,7 @@ vi.mock("@/components/rental-settlement-notice", () => ({ RentalSettlementNotice
 vi.mock("@/components/rental-quote-summary", () => ({ RentalQuoteSummary: () => null }))
 vi.mock("convex/react", () => ({
   useAction: () => state.mutation,
+  useConvex: () => ({ query: vi.fn() }),
   useMutation: () => state.mutation,
   useQuery: (fn: Parameters<typeof getFunctionName>[0], args: { role?: string } | string) => {
     const name = getFunctionName(fn)
@@ -122,7 +123,6 @@ it("names and focuses the message editor after an explicit edit action", () => {
       canEdit
       editContent="An edited track-day question"
       isEditing
-      isHovered={false}
       isOwn
       isSavingEdit={false}
       message={{
@@ -136,8 +136,6 @@ it("names and focuses the message editor after an explicit edit action", () => {
       onDelete={vi.fn()}
       onEdit={vi.fn()}
       onEditContentChange={vi.fn()}
-      onMouseEnter={vi.fn()}
-      onMouseLeave={vi.fn()}
       onReply={vi.fn()}
       onSaveEdit={vi.fn()}
     />
@@ -166,14 +164,14 @@ it("announces selected conversation filters and names each bulk checkbox", () =>
 
 it("renders dashboard navigation as single keyboard targets", () => {
   const { container } = render(<HostDashboardPage />)
-  expect(screen.getByRole("link", { name: "List New Vehicle" })).toBeInTheDocument()
+  expect(screen.getByRole("link", { name: "List a vehicle" })).toBeInTheDocument()
   expect(container.querySelectorAll("a button")).toHaveLength(0)
   expect(state.mutation).not.toHaveBeenCalled()
 })
 
 it("renders host reservation navigation without interactive elements nested in links", () => {
   const { container } = render(<HostReservationsPage />)
-  expect(screen.getByRole("link", { name: "Message" })).toBeInTheDocument()
+  expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument()
   expect(container.querySelectorAll("a button")).toHaveLength(0)
   expect(state.mutation).not.toHaveBeenCalled()
 })

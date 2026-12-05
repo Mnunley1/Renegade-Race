@@ -127,7 +127,7 @@ function TeamDetailSession({ id }: { id: string }) {
     team?.isActive === false && teamOrganizationsEnabled() && !!user && capabilities === undefined
   if (team === undefined || waitingForHiddenTeamAccess) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <Skeleton className="mb-6 h-10 w-40" />
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
@@ -171,7 +171,7 @@ function TeamDetailSession({ id }: { id: string }) {
 
   if (team === null) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <nav className="mb-3 flex items-center gap-1.5 text-sm">
           <Link
             className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -202,7 +202,7 @@ function TeamDetailSession({ id }: { id: string }) {
   const isHidden = team.isActive === false
   if (isHidden && !canManage) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <nav className="mb-3 flex items-center gap-1.5 text-sm">
           <Link
             className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -274,7 +274,7 @@ function TeamDetailSession({ id }: { id: string }) {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 pb-20 lg:pb-8">
+    <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 pb-28 sm:px-6 sm:py-8 lg:pb-8">
       <nav className="mb-4 flex items-center gap-1.5 text-sm">
         <Link
           className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -654,7 +654,7 @@ function TeamDetailSession({ id }: { id: string }) {
       </div>
 
       {!isOwner && user && (
-        <div className="fixed right-0 bottom-0 left-0 border-t bg-background p-4 lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
           <Button
             className="w-full"
             onClick={async () => {

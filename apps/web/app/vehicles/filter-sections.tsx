@@ -166,7 +166,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
             onValueChange={(value) => actions.setMaxDistance(value === "all" ? 0 : Number(value))}
             value={filters.maxDistance === 0 ? "all" : filters.maxDistance.toString()}
           >
-            <SelectTrigger aria-label="Maximum distance">
+            <SelectTrigger aria-label="Maximum distance" className="h-11 w-full min-w-0">
               <SelectValue placeholder="Any distance" />
             </SelectTrigger>
             <SelectContent>
@@ -209,6 +209,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
             aria-describedby={priceError ? priceErrorId : undefined}
             aria-invalid={Boolean(priceError)}
             aria-label="Minimum price (USD)"
+            className="h-11 min-w-0 text-base lg:text-sm"
             min="0"
             onBlur={commitPriceInputs}
             onChange={(e) => setPriceMinInput(e.target.value)}
@@ -225,6 +226,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
             aria-describedby={priceError ? priceErrorId : undefined}
             aria-invalid={Boolean(priceError)}
             aria-label="Maximum price (USD)"
+            className="h-11 min-w-0 text-base lg:text-sm"
             min="0"
             onBlur={commitPriceInputs}
             onChange={(e) => setPriceMaxInput(e.target.value)}
@@ -253,7 +255,7 @@ export function FilterSections({ filters, actions, tracks, vehicles }: FilterSec
           <AccordionContent>
             <div className="pt-2">
               <Select onValueChange={actions.setSelectedTrack} value={filters.selectedTrack}>
-                <SelectTrigger aria-label="Track">
+                <SelectTrigger aria-label="Track" className="h-11 w-full min-w-0">
                   <SelectValue placeholder="All tracks" />
                 </SelectTrigger>
                 <SelectContent>
@@ -326,6 +328,7 @@ function PerformanceSection({
                 (type === "All" && isDefault(filters.selectedDriveType, "all")) ||
                 filters.selectedDriveType === type
               }
+              className="min-h-11"
               key={type}
               onClick={() => actions.setSelectedDriveType(type === "All" ? "all" : type)}
               size="sm"
@@ -346,6 +349,7 @@ function PerformanceSection({
         <div className="flex items-center gap-2">
           <Input
             aria-label="Minimum horsepower"
+            className="h-11 min-w-0 text-base lg:text-sm"
             onChange={(e) => actions.setMinHorsepower(e.target.value)}
             placeholder="Min"
             type="number"
@@ -354,6 +358,7 @@ function PerformanceSection({
           <span className="text-muted-foreground">–</span>
           <Input
             aria-label="Maximum horsepower"
+            className="h-11 min-w-0 text-base lg:text-sm"
             onChange={(e) => actions.setMaxHorsepower(e.target.value)}
             placeholder="Max"
             type="number"
@@ -373,6 +378,7 @@ function PerformanceSection({
                 (trans === "All" && isDefault(filters.selectedTransmission, "all")) ||
                 filters.selectedTransmission === trans
               }
+              className="min-h-11"
               key={trans}
               onClick={() => actions.setSelectedTransmission(trans === "All" ? "all" : trans)}
               size="sm"
@@ -405,6 +411,7 @@ function DetailsSection({ filters, actions }: { filters: FilterState; actions: F
         <div className="flex items-center gap-2">
           <Input
             aria-label="Minimum year"
+            className="h-11 min-w-0 text-base lg:text-sm"
             min={1950}
             onChange={(e) => actions.setMinYear(e.target.value)}
             placeholder="Min"
@@ -414,6 +421,7 @@ function DetailsSection({ filters, actions }: { filters: FilterState; actions: F
           <span className="text-muted-foreground">–</span>
           <Input
             aria-label="Maximum year"
+            className="h-11 min-w-0 text-base lg:text-sm"
             onChange={(e) => actions.setMaxYear(e.target.value)}
             placeholder="Max"
             type="number"
@@ -429,7 +437,7 @@ function DetailsSection({ filters, actions }: { filters: FilterState; actions: F
             <button
               aria-label={`At least ${rating} ${rating === 1 ? "star" : "stars"}`}
               aria-pressed={filters.minRating === rating.toString()}
-              className="transition-transform hover:scale-110"
+              className="flex size-11 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-ring"
               key={rating}
               onClick={() =>
                 actions.setMinRating(
@@ -498,6 +506,7 @@ function TrackRequirementsSection({
           {EXPERIENCE_LEVELS.map((level) => (
             <Button
               aria-pressed={filters.selectedExperienceLevel === level}
+              className="min-h-11"
               key={level}
               onClick={() => actions.setSelectedExperienceLevel(level)}
               size="sm"
@@ -514,6 +523,7 @@ function TrackRequirementsSection({
           {TIRE_TYPES.map((type) => (
             <Button
               aria-pressed={filters.selectedTireType === type}
+              className="min-h-11"
               key={type}
               onClick={() => actions.setSelectedTireType(type)}
               size="sm"

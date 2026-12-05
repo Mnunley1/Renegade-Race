@@ -92,7 +92,7 @@ it("does not announce zero inventory during a slow first load, including mobile 
   const view = render(<VehiclesPage />)
   expect(screen.getByRole("status")).toHaveTextContent("Loading listings…")
   expect(screen.queryByRole("heading", { name: "No matching listings" })).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "Filters" }))
+  fireEvent.click(screen.getByRole("button", { name: "Search and filters" }))
   const filters = screen.getByRole("dialog")
   expect(within(filters).getByRole("button", { name: "Loading listings…" })).toBeDisabled()
   state.vehicles = [{ ...vehicle, hostStripeReady: false }]
@@ -175,6 +175,37 @@ describe.each(["grid", "list"] as const)("%s card readiness", (layout) => {
   })
 })
 
+describe.each(["grid", "list"] as const)("%s rental card", (layout) => {
+  it("preserves price, readiness and selected dates with a separate favorite control", () => {
+    state.params = new URLSearchParams("startDate=2031-01-04&endDate=2031-01-06")
+    render(
+      <VehicleCard
+        {...cardProps}
+        appearance="rental"
+        horsepower={450}
+        hostStripeReady={false}
+        layout={layout}
+        location="Austin, TX"
+        track="Circuit of the Americas"
+        transmission="Manual"
+      />
+    )
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "/vehicles/vehicle?startDate=2031-01-04&endDate=2031-01-06"
+    )
+    expect(screen.getByText("$123.45")).toBeInTheDocument()
+    expect(screen.getByText("Est. weekend $308.63")).toBeInTheDocument()
+    expect(screen.getByText("Coming soon")).toBeInTheDocument()
+    expect(screen.getByText("Circuit of the Americas")).toBeInTheDocument()
+    expect(screen.getByText("450 HP")).toBeInTheDocument()
+    expect(screen.getByText("Photo not available")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Add 2026 Synthetic Test Car to favorites" }).closest("a")
+    ).toBeNull()
+  })
+})
+
 it("keeps the detail page loading without offering a request before data arrives", () => {
   state.detail = undefined
   render(<VehicleDetailsPage />)
@@ -211,8 +242,8 @@ it("offers requests on both detail CTAs, preserves dates, and explains approval 
     "/checkout?vehicleId=vehicle&startDate=2031-01-04&endDate=2031-01-06"
   )
   expect(
-    screen.getByText("Send a request for host approval. Payment follows approval.")
-  ).toBeInTheDocument()
+    screen.getAllByText("Send a request for host approval. Payment follows approval.")
+  ).toHaveLength(2)
 })
 
 it("shows a neutral unavailable page without legacy content or controls", () => {
@@ -240,4 +271,56 @@ it.each([
   expect(document.querySelector('script[type="application/ld+json"]')?.textContent).toContain(
     "OutOfStock"
   )
+})
+
+it("groups supplied vehicle facts and carries a three-day request into the booking summary", () => {
+  state.params = new URLSearchParams("startDate=2031-01-04&endDate=2031-01-06")
+  state.detail = {
+    ...vehicle,
+    horsepower: 450,
+    transmission: "Manual",
+    drivetrain: "RWD",
+    engineType: "V8",
+    tireType: "Slicks",
+    mileage: 1200,
+    deliveryAvailable: true,
+    cancellationPolicy: "strict",
+    amenities: ["Helmet"],
+    addOns: [{ name: "Coaching", price: 12345, priceType: "daily" }],
+  }
+  render(<VehicleDetailsPage />)
+  expect(screen.getByText("450 hp")).toBeInTheDocument()
+  expect(screen.getByText("V8")).toBeInTheDocument()
+  expect(screen.getByRole("heading", { name: "What’s included" })).toBeInTheDocument()
+  expect(screen.getByRole("heading", { name: "Add-ons and extras" })).toBeInTheDocument()
+  expect(screen.getByRole("heading", { name: "Driver requirements" })).toBeInTheDocument()
+  expect(screen.getByText("Delivery")).toBeInTheDocument()
+  const booking = screen.getByRole("complementary", { name: "Rental request" })
+  expect(within(booking).getByText("Jan 4, 2031 – Jan 6, 2031")).toBeInTheDocument()
+  expect(
+    within(booking).getByText("3 calendar days, pickup and return included")
+  ).toBeInTheDocument()
+  expect(within(booking).getByRole("link", { name: "Strict cancellation" })).toHaveAttribute(
+    "href",
+    "#cancellation-policy"
+  )
+  expect(screen.getByRole("region", { name: "Cancellation policy" })).toHaveTextContent(
+    "14+ calendar days before pickup"
+  )
+  fireEvent.click(within(booking).getByRole("button", { name: "Request rental" }))
+  expect(state.push).toHaveBeenLastCalledWith(
+    "/checkout?vehicleId=vehicle&startDate=2031-01-04&endDate=2031-01-06"
+  )
+})
+
+it.each([
+  "startDate=2031-02-30&endDate=2031-03-01",
+  "startDate=2031-01-04&endDate=2031-01-07",
+  "startDate=2031-01-06&endDate=2031-01-04",
+])("does not present invalid carried dates as a selected trip: %s", (query) => {
+  state.params = new URLSearchParams(query)
+  render(<VehicleDetailsPage />)
+  const booking = screen.getByRole("complementary", { name: "Rental request" })
+  expect(within(booking).getByText("Choose dates in the next step")).toBeInTheDocument()
+  expect(within(booking).getByRole("link", { name: "Moderate cancellation" })).toBeInTheDocument()
 })

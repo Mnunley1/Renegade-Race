@@ -28,7 +28,7 @@ export function StatCard({
   iconClassName,
 }: StatCardProps) {
   return (
-    <Card className="group transition-all duration-200 hover:shadow-md">
+    <Card className="min-w-0">
       <CardContent className="p-5">
         <div className="flex items-start justify-between">
           <p className="font-medium text-muted-foreground text-sm">{label}</p>
@@ -40,9 +40,9 @@ export function StatCard({
             </div>
           )}
         </div>
-        <div className="mt-3 flex items-end justify-between">
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-bold text-2xl tracking-tight">{value}</p>
+            <p className="break-words font-bold text-2xl tabular-nums tracking-tight">{value}</p>
             {description && <p className="mt-1 text-muted-foreground text-xs">{description}</p>}
             {trend && (
               <div

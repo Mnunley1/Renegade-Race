@@ -129,7 +129,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
 
   if (reservation === undefined || completion === undefined) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
@@ -143,7 +143,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
   const vehicle = reservation.vehicle
   if (!vehicle) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="p-12 text-center">
             <p className="text-muted-foreground">Vehicle not found</p>
@@ -157,7 +157,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
   const isAlreadySubmitted = !!completion?.renterReturnForm
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
         <Link href="/trips">
           <Button className="mb-6" variant="outline">
@@ -168,7 +168,7 @@ function ReturnForm({ reservationId, userId }: { reservationId: string; userId: 
       </div>
 
       <div className="mb-8">
-        <h1 className="mb-2 font-bold text-3xl">Return Vehicle</h1>
+        <h1 className="mb-2 break-words font-bold text-3xl">Return Vehicle</h1>
         <p className="text-muted-foreground">Submit your return form for {vehicleName}</p>
       </div>
 

@@ -168,7 +168,7 @@ export default function EditVehiclePage() {
   // Show loading state
   if (vehicle === undefined || tracks === undefined) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
             <Loader2 className="mx-auto mb-4 size-8 animate-spin text-muted-foreground" />
@@ -182,7 +182,7 @@ export default function EditVehiclePage() {
   // Show error if vehicle not found
   if (!vehicle) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="mb-2 font-bold text-2xl">Vehicle Not Found</p>
@@ -570,7 +570,7 @@ export default function EditVehiclePage() {
   }
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <nav className="mb-3 flex items-center gap-1.5 text-sm">
         <Link
           className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -584,7 +584,7 @@ export default function EditVehiclePage() {
       </nav>
 
       <div className="mb-8">
-        <h1 className="font-bold text-3xl">Edit Vehicle</h1>
+        <h1 className="break-words font-bold text-3xl">Edit Vehicle</h1>
         <p className="mt-2 text-muted-foreground">Update your vehicle information</p>
       </div>
 
@@ -596,7 +596,7 @@ export default function EditVehiclePage() {
             <CardDescription>Manage your vehicle photos</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <Label>Manage Images</Label>
               <div className="flex items-center gap-2">
                 {images.length > 0 && (
@@ -1022,7 +1022,7 @@ export default function EditVehiclePage() {
             <Separator />
 
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-semibold text-lg">Add-ons</h3>
                   <p className="text-muted-foreground text-sm">

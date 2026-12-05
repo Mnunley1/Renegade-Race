@@ -89,7 +89,7 @@ export default function CoachAvailabilityPage() {
   if (!isSignedIn) {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="font-bold text-2xl">Sign in to manage availability</h1>
+        <h1 className="break-words font-bold text-2xl">Sign in to manage availability</h1>
         <Button asChild className="mt-6">
           <Link href="/sign-in?redirect_url=/coach/availability">Sign in</Link>
         </Button>
@@ -137,7 +137,7 @@ export default function CoachAvailabilityPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
       <Link className="mb-4 inline-block" href="/coach/dashboard">
         <Button size="sm" variant="ghost">
           <ArrowLeft className="mr-2 size-4" />
@@ -145,7 +145,7 @@ export default function CoachAvailabilityPage() {
         </Button>
       </Link>
 
-      <h1 className="mb-2 font-bold text-3xl tracking-tight">Availability</h1>
+      <h1 className="mb-2 break-words font-bold text-3xl tracking-tight">Availability</h1>
       <p className="mb-6 text-muted-foreground">
         Click any future date to toggle whether you're available to coach that day.
       </p>

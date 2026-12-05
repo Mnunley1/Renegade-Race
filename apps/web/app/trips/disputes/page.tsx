@@ -53,7 +53,7 @@ export default function DisputesPage() {
 
   if (disputes === undefined) {
     return (
-      <div className="container mx-auto max-w-7xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[60vh] items-center justify-center">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
@@ -62,9 +62,9 @@ export default function DisputesPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-8">
-        <h1 className="mb-2 font-bold text-3xl">My Disputes</h1>
+        <h1 className="mb-2 break-words font-bold text-3xl">My Disputes</h1>
         <p className="text-muted-foreground">View and manage your rental disputes</p>
       </div>
 

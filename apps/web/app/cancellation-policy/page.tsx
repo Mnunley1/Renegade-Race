@@ -35,9 +35,11 @@ export default function CancellationPolicyPage() {
   ]
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-16 text-center">
-        <h1 className="mb-4 font-bold text-3xl md:text-4xl lg:text-5xl">Cancellation Policy</h1>
+        <h1 className="mb-4 break-words font-bold text-3xl md:text-4xl lg:text-5xl">
+          Cancellation Policy
+        </h1>
         <p className="mx-auto max-w-2xl text-muted-foreground text-xl">
           Every vehicle listing has a cancellation policy set by the host. Review the policy before
           booking to understand your refund eligibility

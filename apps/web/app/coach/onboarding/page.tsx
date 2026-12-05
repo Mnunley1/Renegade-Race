@@ -2,7 +2,6 @@
 
 import { useUser } from "@clerk/nextjs"
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import {
@@ -14,10 +13,10 @@ import {
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { useMutation, useQuery } from "convex/react"
-import { ArrowLeft, Loader2, Plus, X } from "lucide-react"
+import { ArrowLeft, Check, Loader2, Plus, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react"
+import { type Ref, useEffect, useId, useImperativeHandle, useRef, useState } from "react"
 import { toast } from "sonner"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
@@ -177,6 +176,7 @@ function ChipInput({
   placeholder: string
   ref?: Ref<ChipInputHandle>
 }) {
+  const inputId = useId()
   const [draft, setDraft] = useState("")
   const valuesRef = useRef(values)
   const draftRef = useRef(draft)
@@ -200,9 +200,10 @@ function ChipInput({
 
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <Label htmlFor={inputId}>{label}</Label>
       <div className="flex gap-2">
         <Input
+          id={inputId}
           onBlur={() => {
             if (draftRef.current.trim()) commitDraft()
           }}
@@ -216,7 +217,13 @@ function ChipInput({
           placeholder={placeholder}
           value={draft}
         />
-        <Button onClick={() => commitDraft()} type="button" variant="outline">
+        <Button
+          aria-label={`Add ${label}`}
+          className="size-12 shrink-0"
+          onClick={() => commitDraft()}
+          type="button"
+          variant="outline"
+        >
           <Plus className="size-4" />
         </Button>
       </div>
@@ -224,13 +231,13 @@ function ChipInput({
         <div className="flex flex-wrap gap-2 pt-1">
           {values.map((v) => (
             <span
-              className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-secondary-foreground text-sm"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-secondary pl-3 text-secondary-foreground text-sm"
               key={v}
             >
-              {v}
+              <span className="min-w-0 break-words">{v}</span>
               <button
                 aria-label={`Remove ${v}`}
-                className="hover:text-destructive"
+                className="flex size-11 shrink-0 items-center justify-center rounded-md hover:text-destructive"
                 onClick={() => onChange(values.filter((x) => x !== v))}
                 type="button"
               >
@@ -317,13 +324,24 @@ export default function CoachOnboardingPage() {
   if (isLoaded && !isSignedIn) {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="font-bold text-2xl">Sign in to become a coach</h1>
+        <h1 className="break-words font-bold text-2xl">Sign in to become a coach</h1>
         <p className="mt-2 text-muted-foreground">
           You'll need an account to advertise your coaching services.
         </p>
         <Button asChild className="mt-6">
           <Link href="/sign-in?redirect_url=/coach/onboarding">Sign in</Link>
         </Button>
+      </div>
+    )
+  }
+
+  if (!isLoaded || (isSignedIn && (existing === undefined || convexUser === undefined))) {
+    return (
+      <div className="container mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <output className="flex items-center gap-2 text-muted-foreground text-sm">
+          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          Loading your coaching profile...
+        </output>
       </div>
     )
   }
@@ -386,235 +404,340 @@ export default function CoachOnboardingPage() {
     }
   }
 
+  const profileComplete = isUsableDisplayName(displayName) && Boolean(bio.trim() && location.trim())
+  const specialtiesComplete = specialties.length > 0
+  const ratesComplete = Boolean(
+    dollarsToCents(hourlyRate) || dollarsToCents(halfDayRate) || dollarsToCents(fullDayRate)
+  )
+  const completedDetails = [profileComplete, specialtiesComplete, ratesComplete].filter(
+    Boolean
+  ).length
+
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      <Link className="mb-4 inline-block" href={isEdit ? "/coach/dashboard" : "/coaches"}>
-        <Button size="sm" variant="ghost">
-          <ArrowLeft className="mr-2 size-4" />
-          Back
-        </Button>
-      </Link>
+    <div className="container mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <Button
+        asChild
+        className="mb-5 min-h-11 px-0 text-muted-foreground"
+        size="sm"
+        variant="ghost"
+      >
+        <Link href={isEdit ? "/coach/dashboard" : "/coaches"}>
+          <ArrowLeft aria-hidden="true" className="mr-2 size-4" />
+          {isEdit ? "Back to dashboard" : "Back to coaching"}
+        </Link>
+      </Button>
+      <header className="mb-6 border-b pb-6 sm:mb-8 sm:pb-8">
+        <p className="mb-3 font-medium text-primary text-xs uppercase tracking-widest">
+          Driver coaching
+        </p>
+        <h1 className="break-words font-bold text-3xl leading-tight tracking-tight sm:text-4xl">
+          {isEdit ? "Edit your coach profile" : "Become a coach"}
+        </h1>
+        <p className="mt-3 max-w-2xl text-muted-foreground leading-relaxed">
+          {isEdit
+            ? "Keep your experience, session rates and contact details up to date."
+            : "Share your experience. Set your rates. Help drivers get more from every session."}
+        </p>
+      </header>
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
+        <aside className="min-w-0 lg:sticky lg:top-24">
+          <nav
+            aria-label="Profile sections"
+            className="grid grid-cols-4 border-b lg:grid-cols-1 lg:border-b-0"
+          >
+            {[
+              { id: "coach-profile", label: "Profile", number: "01" },
+              { id: "coach-experience", label: "Expertise", number: "02" },
+              { id: "coach-rates", label: "Rates", number: "03" },
+              { id: "coach-contact", label: "Contact", number: "04" },
+            ].map((section) => (
+              <a
+                className="flex min-h-11 min-w-0 items-center justify-center gap-3 rounded-md px-2 py-2 font-medium text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring lg:justify-start lg:px-3"
+                href={`#${section.id}`}
+                key={section.id}
+              >
+                <span
+                  aria-hidden="true"
+                  className="hidden font-mono text-muted-foreground text-xs lg:inline"
+                >
+                  {section.number}
+                </span>
+                {section.label}
+              </a>
+            ))}
+          </nav>
+          <div className="mt-6 hidden space-y-3 border-t pt-5 lg:block">
+            <h2 className="font-medium text-sm">Required details</h2>
+            <p aria-live="polite" className="text-muted-foreground text-xs">
+              {completedDetails} of 3 complete
+            </p>
+            {[
+              { label: "Name, bio and location", complete: profileComplete },
+              { label: "At least one specialty", complete: specialtiesComplete },
+              { label: "At least one session rate", complete: ratesComplete },
+            ].map((item) => (
+              <p
+                className="flex items-start gap-2 text-muted-foreground text-xs leading-relaxed"
+                key={item.label}
+              >
+                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border">
+                  {item.complete && (
+                    <Check aria-label="Complete" className="size-3 text-primary" role="img" />
+                  )}
+                </span>
+                {item.label}
+              </p>
+            ))}
+          </div>
+        </aside>
+        <form
+          aria-label={isEdit ? "Edit coach profile" : "Create coach profile"}
+          className="min-w-0 space-y-8 [&_[role=combobox]]:min-h-12 [&_input]:min-h-12 [&_input]:text-base sm:[&_input]:text-sm [&_textarea]:text-base sm:[&_textarea]:text-sm"
+          onSubmit={handleSubmit}
+        >
+          <section
+            aria-labelledby="coach-profile-heading"
+            className="scroll-mt-28 space-y-5 border-b pb-8"
+            id="coach-profile"
+          >
+            <header className="space-y-2">
+              <h2 className="font-semibold text-xl" id="coach-profile-heading">
+                Public profile
+              </h2>
+            </header>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="displayName">Display name *</Label>
+                <Input
+                  autoComplete="name"
+                  id="displayName"
+                  maxLength={80}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Your name as shown to drivers"
+                  required
+                  value={displayName}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="headline">Headline</Label>
+                <Input
+                  id="headline"
+                  maxLength={120}
+                  onChange={(e) => setHeadline(e.target.value)}
+                  placeholder="e.g. SCCA-licensed instructor, GT3 specialist"
+                  value={headline}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="bio">Bio *</Label>
+                <Textarea
+                  id="bio"
+                  maxLength={2000}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Share your coaching philosophy, racing background, and what drivers can expect."
+                  required
+                  rows={5}
+                  value={bio}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="location">Location *</Label>
+                  <Input
+                    id="location"
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="City, State"
+                    required
+                    value={location}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="years">Years of experience</Label>
+                  <Input
+                    id="years"
+                    inputMode="numeric"
+                    onChange={(e) => setYearsExperience(e.target.value)}
+                    placeholder="e.g. 8"
+                    value={yearsExperience}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="racing-type">Racing type</Label>
+                <Select
+                  onValueChange={(v) => setRacingType(v as RacingType | "unset")}
+                  value={racingType}
+                >
+                  <SelectTrigger id="racing-type">
+                    <SelectValue placeholder="Choose racing type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unset">Not specified</SelectItem>
+                    <SelectItem value="real-world">Real-World</SelectItem>
+                    <SelectItem value="sim-racing">Sim Racing</SelectItem>
+                    <SelectItem value="both">Both</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </section>
 
-      <h1 className="mb-2 font-bold text-3xl tracking-tight">
-        {isEdit ? "Edit your coach profile" : "Become a coach"}
-      </h1>
-      <p className="mb-8 text-muted-foreground">
-        {isEdit
-          ? "Update your coaching profile and rates."
-          : "Tell drivers about your coaching experience and set your rates."}
-      </p>
+          <section
+            aria-labelledby="coach-experience-heading"
+            className="scroll-mt-28 space-y-5 border-b pb-8"
+            id="coach-experience"
+          >
+            <header className="space-y-2">
+              <h2 className="font-semibold text-xl" id="coach-experience-heading">
+                Coaching expertise
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                Add each item with Enter or the plus button. Certifications and tracks are optional.
+              </p>
+            </header>
+            <div className="space-y-4">
+              <ChipInput
+                label="Specialties *"
+                onChange={setSpecialties}
+                placeholder="e.g. HPDE, GT3, Karting, Time Attack"
+                ref={specialtiesInputRef}
+                values={specialties}
+              />
+              <ChipInput
+                label="Certifications"
+                onChange={setCertifications}
+                placeholder="e.g. SCCA Licensed Instructor"
+                ref={certificationsInputRef}
+                values={certifications}
+              />
+              <ChipInput
+                label="Tracks you coach at"
+                onChange={setTracks}
+                placeholder="e.g. Circuit of the Americas"
+                ref={tracksInputRef}
+                values={tracks}
+              />
+            </div>
+          </section>
 
-      <form className="space-y-6" onSubmit={handleSubmit}>
-        <Card>
-          <CardHeader>
-            <CardTitle>About you</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="displayName">Display name *</Label>
-              <Input
-                autoComplete="name"
-                id="displayName"
-                maxLength={80}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Your name as shown to drivers"
-                required
-                value={displayName}
-              />
+          <section
+            aria-labelledby="coach-rates-heading"
+            className="scroll-mt-28 space-y-5 border-b pb-8"
+            id="coach-rates"
+          >
+            <header className="space-y-2">
+              <h2 className="font-semibold text-xl" id="coach-rates-heading">
+                Session rates
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                Rates are in USD. Set at least one; drivers will see the rates you fill in.
+              </p>
+            </header>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="hourly">Hourly ($)</Label>
+                <Input
+                  id="hourly"
+                  inputMode="decimal"
+                  onChange={(e) => setHourlyRate(e.target.value)}
+                  placeholder="150"
+                  value={hourlyRate}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="half">Half-day ($)</Label>
+                <Input
+                  id="half"
+                  inputMode="decimal"
+                  onChange={(e) => setHalfDayRate(e.target.value)}
+                  placeholder="500"
+                  value={halfDayRate}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="full">Full-day ($)</Label>
+                <Input
+                  id="full"
+                  inputMode="decimal"
+                  onChange={(e) => setFullDayRate(e.target.value)}
+                  placeholder="900"
+                  value={fullDayRate}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="headline">Headline</Label>
-              <Input
-                id="headline"
-                maxLength={120}
-                onChange={(e) => setHeadline(e.target.value)}
-                placeholder="e.g. SCCA-licensed instructor, GT3 specialist"
-                value={headline}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="bio">Bio *</Label>
-              <Textarea
-                id="bio"
-                maxLength={2000}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Share your coaching philosophy, racing background, and what drivers can expect."
-                required
-                rows={5}
-                value={bio}
-              />
-            </div>
+          </section>
+
+          <section
+            aria-labelledby="coach-contact-heading"
+            className="scroll-mt-28 space-y-5 border-b pb-8"
+            id="coach-contact"
+          >
+            <header className="space-y-2">
+              <h2 className="font-semibold text-xl" id="coach-contact-heading">
+                Contact & links
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                Optional. You can also use Renegade messages.
+              </p>
+            </header>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="location">Location *</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
-                  id="location"
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="City, State"
-                  required
-                  value={location}
+                  id="email"
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  type="email"
+                  value={contactEmail}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="years">Years of experience</Label>
+                <Label htmlFor="phone">Phone</Label>
                 <Input
-                  id="years"
-                  inputMode="numeric"
-                  onChange={(e) => setYearsExperience(e.target.value)}
-                  placeholder="e.g. 8"
-                  value={yearsExperience}
+                  id="phone"
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  placeholder="555-555-5555"
+                  type="tel"
+                  value={contactPhone}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="instagram">Instagram</Label>
+                <Input
+                  id="instagram"
+                  onChange={(e) => setInstagram(e.target.value)}
+                  placeholder="@handle"
+                  value={instagram}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="website">Website</Label>
+                <Input
+                  id="website"
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://..."
+                  value={website}
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label>Racing type</Label>
-              <Select
-                onValueChange={(v) => setRacingType(v as RacingType | "unset")}
-                value={racingType}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose racing type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="unset">Not specified</SelectItem>
-                  <SelectItem value="real-world">Real-World</SelectItem>
-                  <SelectItem value="sim-racing">Sim Racing</SelectItem>
-                  <SelectItem value="both">Both</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-        </Card>
+          </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Specialties & credentials</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <ChipInput
-              label="Specialties * (e.g. HPDE, GT3, Karting, Time Attack)"
-              onChange={setSpecialties}
-              placeholder="Add a specialty and press Enter"
-              ref={specialtiesInputRef}
-              values={specialties}
-            />
-            <ChipInput
-              label="Certifications"
-              onChange={setCertifications}
-              placeholder="e.g. SCCA Licensed Instructor"
-              ref={certificationsInputRef}
-              values={certifications}
-            />
-            <ChipInput
-              label="Tracks you coach at"
-              onChange={setTracks}
-              placeholder="e.g. Circuit of the Americas"
-              ref={tracksInputRef}
-              values={tracks}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Rates</CardTitle>
-            <p className="text-muted-foreground text-sm">
-              Set at least one. Drivers will see the rates you fill in.
-            </p>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-2">
-              <Label htmlFor="hourly">Hourly ($)</Label>
-              <Input
-                id="hourly"
-                inputMode="decimal"
-                onChange={(e) => setHourlyRate(e.target.value)}
-                placeholder="150"
-                value={hourlyRate}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="half">Half-day ($)</Label>
-              <Input
-                id="half"
-                inputMode="decimal"
-                onChange={(e) => setHalfDayRate(e.target.value)}
-                placeholder="500"
-                value={halfDayRate}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="full">Full-day ($)</Label>
-              <Input
-                id="full"
-                inputMode="decimal"
-                onChange={(e) => setFullDayRate(e.target.value)}
-                placeholder="900"
-                value={fullDayRate}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Contact & social</CardTitle>
-            <p className="text-muted-foreground text-sm">
-              Optional. Drivers can always reach you through Renegade's messaging.
-            </p>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="you@example.com"
-                type="email"
-                value={contactEmail}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="phone">Phone</Label>
-              <Input
-                id="phone"
-                onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="555-555-5555"
-                type="tel"
-                value={contactPhone}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="instagram">Instagram</Label>
-              <Input
-                id="instagram"
-                onChange={(e) => setInstagram(e.target.value)}
-                placeholder="@handle"
-                value={instagram}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="website">Website</Label>
-              <Input
-                id="website"
-                onChange={(e) => setWebsite(e.target.value)}
-                placeholder="https://..."
-                value={website}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="flex justify-end gap-3">
-          <Button asChild type="button" variant="outline">
-            <Link href={isEdit ? "/coach/dashboard" : "/coaches"}>Cancel</Link>
-          </Button>
-          <Button disabled={submitting} type="submit">
-            {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
-            {isEdit ? "Save changes" : "Create profile"}
-          </Button>
-        </div>
-      </form>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+            <Button
+              asChild
+              className="min-h-12 flex-1 sm:flex-none"
+              type="button"
+              variant="outline"
+            >
+              <Link href={isEdit ? "/coach/dashboard" : "/coaches"}>Cancel</Link>
+            </Button>
+            <Button className="min-h-12 flex-1 sm:flex-none" disabled={submitting} type="submit">
+              {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {isEdit ? "Save changes" : "Create profile"}
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

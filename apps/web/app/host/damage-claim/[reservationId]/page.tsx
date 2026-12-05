@@ -95,7 +95,7 @@ export default function DamageClaimPage() {
 
   if (reservation === undefined || existingInvoices === undefined) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex min-h-[40vh] items-center justify-center">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
@@ -105,7 +105,7 @@ export default function DamageClaimPage() {
 
   if (!reservation) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">Reservation not found</p>
@@ -121,7 +121,7 @@ export default function DamageClaimPage() {
   // Verify current user is the owner
   if (user?.id !== reservation.ownerId) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">
@@ -138,7 +138,7 @@ export default function DamageClaimPage() {
 
   if (reservation.status !== "completed") {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">
@@ -155,7 +155,7 @@ export default function DamageClaimPage() {
 
   if (hasOpenClaim) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="container mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="mb-2 font-semibold text-lg">Damage Claim Already Filed</p>
@@ -175,7 +175,7 @@ export default function DamageClaimPage() {
   const vehicleName = vehicle ? formatVehicleTitle(vehicle) : "Vehicle"
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
       <Link href="/host/reservations">
         <Button className="mb-6" variant="ghost">
           <ArrowLeft className="mr-2 size-4" />
@@ -264,7 +264,7 @@ export default function DamageClaimPage() {
 
               {/* Photo Preview */}
               {photos.length > 0 && (
-                <div className="mt-4 grid grid-cols-3 gap-4">
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                   {photos.map((photo, index) => (
                     <div
                       className="group relative aspect-video overflow-hidden rounded-lg border"

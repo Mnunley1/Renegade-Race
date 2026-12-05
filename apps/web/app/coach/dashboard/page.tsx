@@ -126,7 +126,7 @@ export default function CoachDashboardPage() {
   if (!isSignedIn) {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="font-bold text-2xl">Sign in to view your coach dashboard</h1>
+        <h1 className="break-words font-bold text-2xl">Sign in to view your coach dashboard</h1>
         <Button asChild className="mt-6">
           <Link href="/sign-in?redirect_url=/coach/dashboard">Sign in</Link>
         </Button>
@@ -198,10 +198,10 @@ export default function CoachDashboardPage() {
   const earnings = (upcoming ?? []).reduce((sum: number, b: any) => sum + b.totalAmount, 0)
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-bold text-3xl tracking-tight">Coach dashboard</h1>
+          <h1 className="break-words font-bold text-3xl tracking-tight">Coach dashboard</h1>
           <p className="mt-1 text-muted-foreground">
             Manage your coaching profile, availability, and bookings.
           </p>

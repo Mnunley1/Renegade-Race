@@ -49,6 +49,7 @@ import {
   Trash2,
   User,
 } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -64,27 +65,45 @@ type NavItem = {
   id: Section
   label: string
   icon: React.ReactNode
+  description: string
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "account", label: "Account", icon: <User className="size-4" /> },
-  { id: "security", label: "Security", icon: <Shield className="size-4" /> },
-  { id: "billing", label: "Billing", icon: <CreditCard className="size-4" /> },
+  {
+    id: "account",
+    label: "Account",
+    icon: <User aria-hidden="true" className="size-4" />,
+    description: "Your personal details and account access.",
+  },
+  {
+    id: "security",
+    label: "Security",
+    icon: <Shield aria-hidden="true" className="size-4" />,
+    description: "Manage your password and connected accounts.",
+  },
+  {
+    id: "billing",
+    label: "Billing",
+    icon: <CreditCard aria-hidden="true" className="size-4" />,
+    description: "Your saved payment methods and billing history.",
+  },
   {
     id: "notifications",
     label: "Notifications",
-    icon: <Bell className="size-4" />,
+    icon: <Bell aria-hidden="true" className="size-4" />,
+    description: "Choose the updates you want to receive.",
   },
   {
     id: "preferences",
     label: "Preferences",
-    icon: <SlidersHorizontal className="size-4" />,
+    icon: <SlidersHorizontal aria-hidden="true" className="size-4" />,
+    description: "Make Renegade feel right for you.",
   },
 ]
 
 function PageSkeleton() {
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8">
+    <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-8 flex items-center gap-4">
         <Skeleton className="h-10 w-36" />
         <Skeleton className="h-8 w-32" />
@@ -110,7 +129,7 @@ function BillingSkeleton() {
     <div className="space-y-3">
       {Array.from({ length: 2 }).map((_, i) => (
         <div className="rounded-lg border p-4" key={i}>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Skeleton className="size-10 rounded-md" />
             <div className="space-y-2">
               <Skeleton className="h-4 w-40" />
@@ -125,9 +144,9 @@ function BillingSkeleton() {
 
 function InfoRow({ label, value }: { label: string; value: string | undefined | null }) {
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
+    <div className="grid min-w-0 gap-1 border-b py-4 first:pt-0 last:border-0 last:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
       <span className="w-28 shrink-0 text-muted-foreground text-sm">{label}</span>
-      <span className="font-medium text-sm">
+      <span className="min-w-0 break-words font-medium text-sm">
         {value || <span className="text-muted-foreground">Not set</span>}
       </span>
     </div>
@@ -168,16 +187,18 @@ function NotificationRow({
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border p-4">
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10">
-          <Icon className="size-5 text-primary" />
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b py-4 last:border-0">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="mt-0.5 shrink-0 text-muted-foreground">
+          <Icon className="size-4" />
         </div>
-        <div>
-          <Label className="font-semibold text-base" htmlFor={id}>
+        <div className="min-w-0">
+          <Label className="break-words font-medium text-sm" htmlFor={id}>
             {label}
           </Label>
-          <p className="text-muted-foreground text-sm">{description}</p>
+          <p className="mt-1 break-words text-muted-foreground text-sm leading-relaxed">
+            {description}
+          </p>
         </div>
       </div>
       <Switch checked={checked} id={id} onCheckedChange={onCheckedChange} />
@@ -210,6 +231,11 @@ export default function SettingsPage() {
   return (
     <AccountAuthBoundary
       loadingLabel="Loading your settings…"
+      signedOutAction={
+        <Button asChild className="min-h-11">
+          <Link href="/sign-in?redirect_url=%2Fsettings">Sign in</Link>
+        </Button>
+      }
       signedOutDescription="You need to be signed in to manage your account."
     >
       {(user) => <SettingsContent userId={user.id} />}
@@ -540,41 +566,27 @@ function SettingsContent({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="font-bold text-2xl tracking-tight">Settings</h1>
-      </div>
+    <div className="container mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <header className="mb-6 border-b pb-6 sm:mb-8 sm:pb-8">
+        <p className="mb-2 font-medium text-primary text-xs uppercase tracking-[0.15em]">
+          Your account
+        </p>
+        <h1 className="break-words font-bold text-3xl tracking-tight sm:text-4xl">
+          Account settings
+        </h1>
+        <p className="mt-2 max-w-lg text-muted-foreground text-sm leading-relaxed">
+          Manage your details, security and preferences in one place.
+        </p>
+      </header>
 
-      <div className="flex flex-col gap-8 md:flex-row">
-        {/* Mobile nav — horizontal scroll */}
-        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
-          {NAV_ITEMS.map((item) => (
-            <Button
-              className={`shrink-0 gap-2 ${
-                activeSection === item.id ? "bg-accent text-accent-foreground" : ""
-              }`}
-              key={item.id}
-              onClick={() => setActiveSection(item.id)}
-              size="sm"
-              variant="ghost"
-            >
-              {item.icon}
-              {item.label}
-            </Button>
-          ))}
-        </div>
-
-        {/* Desktop sidebar */}
-        <nav aria-label="Settings navigation" className="hidden w-[220px] shrink-0 md:block">
-          <div className="sticky top-24 space-y-1">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10">
+        <nav aria-label="Settings navigation" className="min-w-0 lg:sticky lg:top-24">
+          <div className="flex min-w-0 gap-4 overflow-x-auto overscroll-x-contain border-b lg:flex-col lg:gap-1 lg:overflow-visible lg:border-0">
             {NAV_ITEMS.map((item) => (
               <button
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-                  activeSection === item.id
-                    ? "bg-accent font-medium text-accent-foreground"
-                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                }`}
+                aria-controls="settings-panel"
+                aria-current={activeSection === item.id ? "page" : undefined}
+                className={`flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-1 py-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring lg:min-h-11 lg:rounded-md lg:border-0 lg:px-3 ${activeSection === item.id ? "border-primary font-medium text-primary lg:bg-primary/5" : "border-transparent text-muted-foreground hover:text-foreground lg:hover:bg-muted/50"}`}
                 key={item.id}
                 onClick={() => setActiveSection(item.id)}
                 type="button"
@@ -586,17 +598,28 @@ function SettingsContent({ userId }: { userId: string }) {
           </div>
         </nav>
 
-        {/* Content */}
-        <main className="min-w-0 max-w-3xl flex-1">
+        <section
+          aria-labelledby="settings-section-heading"
+          className="min-w-0 max-w-3xl [&_[data-slot=button]]:min-h-11 [&_input]:min-h-11 [&_input]:text-base sm:[&_input]:text-sm"
+          id="settings-panel"
+        >
+          <div className="mb-5 space-y-1.5">
+            <h2 className="font-semibold text-xl" id="settings-section-heading">
+              {NAV_ITEMS.find((item) => item.id === activeSection)?.label}
+            </h2>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              {NAV_ITEMS.find((item) => item.id === activeSection)?.description}
+            </p>
+          </div>
           {/* ============ ACCOUNT ============ */}
           {activeSection === "account" && (
             <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
+              <Card className="gap-0 rounded-xl py-0 shadow-none">
+                <CardHeader className="p-5 pb-4 sm:p-6 sm:pb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <CardTitle>Account Information</CardTitle>
-                      <CardDescription>Your personal details</CardDescription>
+                      <CardTitle>Personal details</CardTitle>
+                      <CardDescription>Your name and contact information</CardDescription>
                     </div>
                     {!isEditingAccount && (
                       <Button onClick={() => setIsEditingAccount(true)} size="sm" variant="outline">
@@ -605,7 +628,7 @@ function SettingsContent({ userId }: { userId: string }) {
                     )}
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 p-5 pt-0 sm:p-6 sm:pt-0">
                   {isEditingAccount ? (
                     <div className="space-y-4">
                       <div className="grid gap-4 sm:grid-cols-2">
@@ -627,9 +650,10 @@ function SettingsContent({ userId }: { userId: string }) {
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <Label>Email</Label>
+                        <Label htmlFor="account-email">Email</Label>
                         <Input
                           disabled
+                          id="account-email"
                           value={clerkUser?.primaryEmailAddress?.emailAddress || ""}
                         />
                         <p className="text-muted-foreground text-xs">
@@ -638,15 +662,19 @@ function SettingsContent({ userId }: { userId: string }) {
                         </p>
                       </div>
                       <div className="space-y-2">
-                        <Label>Phone</Label>
-                        <Input disabled value={clerkUser?.primaryPhoneNumber?.phoneNumber || ""} />
+                        <Label htmlFor="account-phone">Phone</Label>
+                        <Input
+                          disabled
+                          id="account-phone"
+                          value={clerkUser?.primaryPhoneNumber?.phoneNumber || ""}
+                        />
                         <p className="text-muted-foreground text-xs">
                           Phone changes require verification and must be updated through your
                           account provider
                         </p>
                       </div>
                       <Separator />
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button disabled={isSavingAccount} onClick={handleSaveAccount}>
                           {isSavingAccount ? (
                             <>
@@ -676,12 +704,12 @@ function SettingsContent({ userId }: { userId: string }) {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
+              <Card className="mt-8 gap-0 rounded-xl border-destructive/25 py-0 shadow-none">
+                <CardHeader className="p-5 pb-4 sm:p-6 sm:pb-4">
                   <CardTitle className="text-destructive">Danger Zone</CardTitle>
                   <CardDescription>Irreversible actions</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 p-5 pt-0 sm:p-6 sm:pt-0">
                   <div>
                     <Label>Delete Account</Label>
                     <p className="text-muted-foreground text-sm">
@@ -715,14 +743,14 @@ function SettingsContent({ userId }: { userId: string }) {
           {/* ============ SECURITY ============ */}
           {activeSection === "security" && (
             <div className="space-y-6">
-              <Card>
-                <CardHeader>
+              <Card className="gap-0 rounded-xl py-0 shadow-none">
+                <CardHeader className="p-5 pb-4 sm:p-6 sm:pb-4">
                   <CardTitle>Security</CardTitle>
                   <CardDescription>Manage your account security settings</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-6 p-5 pt-0 sm:p-6 sm:pt-0">
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-medium text-sm">Two-Factor Authentication</p>
                         <p className="text-muted-foreground text-sm">
@@ -745,7 +773,7 @@ function SettingsContent({ userId }: { userId: string }) {
                   <Separator />
 
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-medium text-sm">Password</p>
                         <p className="text-muted-foreground text-sm">
@@ -796,7 +824,7 @@ function SettingsContent({ userId }: { userId: string }) {
                             value={confirmPassword}
                           />
                         </div>
-                        <div className="flex gap-2 pt-1">
+                        <div className="flex flex-wrap gap-2 pt-1">
                           <Button
                             disabled={
                               isSavingPassword ||
@@ -843,10 +871,10 @@ function SettingsContent({ userId }: { userId: string }) {
                       <div className="space-y-2">
                         {clerkUser.externalAccounts.map((account) => (
                           <div
-                            className="flex items-center justify-between rounded-lg border p-3"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
                             key={account.id}
                           >
-                            <div className="flex items-center gap-3">
+                            <div className="flex min-w-0 items-center gap-3">
                               <div className="flex size-9 items-center justify-center rounded-md bg-muted">
                                 {account.imageUrl ? (
                                   <img
@@ -858,9 +886,11 @@ function SettingsContent({ userId }: { userId: string }) {
                                   <LinkIcon className="size-4 text-muted-foreground" />
                                 )}
                               </div>
-                              <div>
-                                <p className="font-medium text-sm">{account.providerTitle()}</p>
-                                <p className="text-muted-foreground text-xs">
+                              <div className="min-w-0">
+                                <p className="break-words font-medium text-sm">
+                                  {account.providerTitle()}
+                                </p>
+                                <p className="break-all text-muted-foreground text-xs">
                                   {account.emailAddress || account.username || "Connected"}
                                 </p>
                               </div>
@@ -947,12 +977,12 @@ function SettingsContent({ userId }: { userId: string }) {
             <div className="space-y-6">
               {user?.stripeCustomerId ? (
                 <>
-                  <Card>
-                    <CardHeader>
+                  <Card className="gap-0 rounded-xl py-0 shadow-none">
+                    <CardHeader className="p-5 pb-4 sm:p-6 sm:pb-4">
                       <CardTitle>Payment Methods</CardTitle>
                       <CardDescription>Manage your payment information</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6">
+                    <CardContent className="space-y-6 p-5 pt-0 sm:p-6 sm:pt-0">
                       {isLoadingPaymentMethods ? (
                         <BillingSkeleton />
                       ) : paymentMethods.length === 0 ? (
@@ -965,13 +995,13 @@ function SettingsContent({ userId }: { userId: string }) {
                         <div className="space-y-3">
                           {paymentMethods.map((pm) => (
                             <div className="rounded-lg border bg-muted/30 p-4" key={pm.id}>
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
+                              <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex min-w-0 items-center gap-3">
                                   <div className="flex size-10 items-center justify-center rounded-md bg-primary/10">
                                     <CreditCard className="size-5 text-primary" />
                                   </div>
                                   <div>
-                                    <p className="font-semibold">
+                                    <p className="break-words font-semibold">
                                       {pm.card
                                         ? `${formatCardBrand(pm.card.brand)} •••• ${pm.card.last4}`
                                         : "Payment Method"}
@@ -1007,12 +1037,12 @@ function SettingsContent({ userId }: { userId: string }) {
                     </CardContent>
                   </Card>
 
-                  <Card>
-                    <CardHeader>
+                  <Card className="gap-0 rounded-xl py-0 shadow-none">
+                    <CardHeader className="p-5 pb-4 sm:p-6 sm:pb-4">
                       <CardTitle>Billing History</CardTitle>
                       <CardDescription>View and download past invoices</CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-5 pt-0 sm:p-6 sm:pt-0">
                       {isLoadingInvoices ? (
                         <BillingSkeleton />
                       ) : invoices.length === 0 ? (
@@ -1025,11 +1055,11 @@ function SettingsContent({ userId }: { userId: string }) {
                         <div className="space-y-3">
                           {invoices.map((invoice) => (
                             <div
-                              className="flex items-center justify-between rounded-lg border p-4"
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
                               key={invoice.id}
                             >
-                              <div className="space-y-1">
-                                <p className="font-semibold">
+                              <div className="min-w-0 space-y-1">
+                                <p className="break-words font-semibold">
                                   {invoice.description || `Invoice ${invoice.number || invoice.id}`}
                                 </p>
                                 <p className="text-muted-foreground text-sm">
@@ -1038,7 +1068,7 @@ function SettingsContent({ userId }: { userId: string }) {
                                 <InvoiceStatusBadge status={invoice.status} />
                               </div>
                               <div className="text-right">
-                                <p className="font-semibold">
+                                <p className="break-words font-semibold">
                                   {formatCurrency(invoice.amount, invoice.currency)}
                                 </p>
                                 {invoice.hostedInvoiceUrl && (
@@ -1073,7 +1103,7 @@ function SettingsContent({ userId }: { userId: string }) {
                   </Card>
                 </>
               ) : (
-                <Card>
+                <Card className="gap-0 rounded-xl py-0 shadow-none">
                   <CardContent className="py-0">
                     <EmptyState
                       description="Payment methods will be saved when you make your first reservation."
@@ -1089,14 +1119,14 @@ function SettingsContent({ userId }: { userId: string }) {
           {/* ============ NOTIFICATIONS ============ */}
           {activeSection === "notifications" && (
             <div className="space-y-6">
-              <Card>
-                <CardHeader>
+              <Card className="gap-0 rounded-xl py-0 shadow-none">
+                <CardHeader className="p-5 pb-4 sm:p-6 sm:pb-4">
                   <CardTitle>Notification Preferences</CardTitle>
                   <CardDescription>
                     Choose what email notifications you want to receive
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-6 p-5 pt-0 sm:p-6 sm:pt-0">
                   {/* Essential notifications */}
                   <div className="space-y-1">
                     <p className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
@@ -1184,7 +1214,7 @@ function SettingsContent({ userId }: { userId: string }) {
 
                   <Separator />
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       {isNotificationsDirty && (
                         <span className="text-muted-foreground text-sm">Unsaved changes</span>
@@ -1220,12 +1250,12 @@ function SettingsContent({ userId }: { userId: string }) {
           {/* ============ PREFERENCES ============ */}
           {activeSection === "preferences" && (
             <div className="space-y-6">
-              <Card>
-                <CardHeader>
+              <Card className="gap-0 rounded-xl py-0 shadow-none">
+                <CardHeader className="p-5 pb-4 sm:p-6 sm:pb-4">
                   <CardTitle>Preferences</CardTitle>
                   <CardDescription>Customize your experience</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-6 p-5 pt-0 sm:p-6 sm:pt-0">
                   {/* Theme */}
                   <div className="space-y-2">
                     <Label>Theme</Label>
@@ -1275,7 +1305,7 @@ function SettingsContent({ userId }: { userId: string }) {
               </Card>
             </div>
           )}
-        </main>
+        </section>
       </div>
 
       {/* Delete Account Dialog */}
@@ -1290,7 +1320,7 @@ function SettingsContent({ userId }: { userId: string }) {
         }}
         open={showDeleteDialog && !isReverifying}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain [&_[data-slot=button]]:min-h-11">
           <DialogHeader>
             <DialogTitle className="text-destructive">Delete Account</DialogTitle>
             <DialogDescription>
