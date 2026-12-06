@@ -51,7 +51,7 @@ function canonical(value) {
     return Object.fromEntries(
       Object.entries(value)
         .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, item]) => [key, canonical(item)]),
+        .map(([key, item]) => [key, canonical(item)])
     )
   return value
 }
@@ -118,7 +118,7 @@ export function buildPricingInventory(raw, environment) {
   const payments = indexed(input.payments ?? [], "payment")
   const approvals = indexed(
     (input.approvals ?? []).map((approval) => ({ ...approval, id: approval.vehicleId })),
-    "approval",
+    "approval"
   )
   if (approvals.size > 25) throw new Error("A reviewed batch may contain at most 25 corrections")
   const corrections = []
@@ -133,7 +133,7 @@ export function buildPricingInventory(raw, environment) {
       if (typeof expected.ownerId !== "string" || !expected.ownerId.trim())
         throw new Error(`Owner binding is required for correction: ${id}`)
       if (synthetic) throw new Error(`Synthetic hold fixture is protected: ${id}`)
-      if (!approval.evidenceRef?.trim() || !approval.reason?.trim())
+      if (!(approval.evidenceRef?.trim() && approval.reason?.trim()))
         throw new Error(`Approval evidence and reason required: ${id}`)
       if (!sameSnapshot(expected, approval.expected))
         throw new Error(`Stale expected pricing snapshot: ${id}`)
@@ -194,7 +194,7 @@ export function buildPricingInventory(raw, environment) {
       PAID.has(reservation.paymentStatus) ||
       attempts.some(
         (payment) =>
-          PAID.has(payment.status) || payment.capturedAmount > 0 || payment.refundAmount > 0,
+          PAID.has(payment.status) || payment.capturedAmount > 0 || payment.refundAmount > 0
       )
     const activeAttempt = attempts.some((payment) => ACTIVE_ATTEMPT.has(payment.status))
     const open = OPEN.has(reservation.status)
@@ -212,7 +212,7 @@ export function buildPricingInventory(raw, environment) {
       },
       displayedSubtotalUsd: dollars(reservation.totalAmount),
       listingCorrectionProposed: corrections.some(
-        (correction) => correction.vehicleId === reservation.vehicleId,
+        (correction) => correction.vehicleId === reservation.vehicleId
       ),
       paymentAttempts: attempts.map(paymentProjection),
       review: paid
@@ -253,8 +253,7 @@ function main(args) {
   const flags = new Map()
   for (let i = 0; i < args.length; i += 2) {
     if (
-      !["--input", "--output", "--environment"].includes(args[i]) ||
-      !args[i + 1] ||
+      !(["--input", "--output", "--environment"].includes(args[i]) && args[i + 1]) ||
       flags.has(args[i])
     )
       throw new Error("Use --input FILE --environment staging|production --output FILE")
@@ -264,7 +263,7 @@ function main(args) {
     throw new Error("Use --input FILE --environment staging|production --output FILE")
   const inventory = buildPricingInventory(
     JSON.parse(readFileSync(flags.get("--input"), "utf8")),
-    flags.get("--environment"),
+    flags.get("--environment")
   )
   writeFileSync(flags.get("--output"), `${JSON.stringify(inventory, null, 2)}\n`, { flag: "wx" })
 }

@@ -1,10 +1,21 @@
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { spawnSync } from "node:child_process"
 import test from "node:test"
 import { buildPricingInventory, pricingSnapshot } from "./rental-pricing-inventory.mjs"
+
+const OWNER_BINDING = /Owner binding/
+const STALE_EXPECTED = /Stale expected/
+const EVIDENCE_REQUIRED = /evidence and reason/
+const DUPLICATE_APPROVAL = /Duplicate approval/
+const TERMS_CHANGED = /terms changed/
+const INTEGER_CENTS = /integer cents/
+const SYNTHETIC_FIXTURE = /Synthetic hold fixture/
+const ENVIRONMENT_REQUIRED = /Select staging or production/
+const ENVIRONMENT_MISMATCH = /environment mismatch/
+const DUPLICATE_VEHICLE = /Duplicate vehicle/
 
 const legacy = {
   id: "car-old",
@@ -47,7 +58,7 @@ test("same numeric value is never automatically multiplied; marker and synthetic
   const result = buildPricingInventory(data, "staging")
   assert.deepEqual(
     result.listings.map((row) => row.classification),
-    ["unit_evidence_required", "explicit_cents_marker", "protected_synthetic_hold_fixture"],
+    ["unit_evidence_required", "explicit_cents_marker", "protected_synthetic_hold_fixture"]
   )
   for (const row of result.listings) {
     assert.equal(row.displayedUsd.dailyRate, "10.00")
@@ -61,7 +72,7 @@ test("same numeric value is never automatically multiplied; marker and synthetic
 test("public audit shape remains preliminary when private reservation/payment exports were not supplied", () => {
   const result = buildPricingInventory(
     { production: [{ id: "car", title: "Public car", dailyRate: 1399 }] },
-    "production",
+    "production"
   )
   assert.deepEqual(result.coverage, { vehicles: true, reservations: false, payments: false })
   assert.equal(result.listings[0].recorded.ownerId, null)
@@ -93,18 +104,18 @@ test("missing owner evidence, stale amount, missing evidence reference and dupli
     vehicles: [noOwner],
     approvals: [approval(noOwner)],
   }
-  assert.throws(() => buildPricingInventory(noOwnerInput, "staging"), /Owner binding/)
+  assert.throws(() => buildPricingInventory(noOwnerInput, "staging"), OWNER_BINDING)
   for (const field of ["dailyRate", "ownerId", "pricingUnit"]) {
     const data = input()
     data.approvals = [approval()]
     data.approvals[0].expected[field] = "stale"
-    assert.throws(() => buildPricingInventory(data, "staging"), /Stale expected/)
+    assert.throws(() => buildPricingInventory(data, "staging"), STALE_EXPECTED)
   }
   const data = input()
   data.approvals = [{ ...approval(), evidenceRef: "" }]
-  assert.throws(() => buildPricingInventory(data, "staging"), /evidence and reason/)
+  assert.throws(() => buildPricingInventory(data, "staging"), EVIDENCE_REQUIRED)
   data.approvals = [approval(), approval()]
-  assert.throws(() => buildPricingInventory(data, "staging"), /Duplicate approval/)
+  assert.throws(() => buildPricingInventory(data, "staging"), DUPLICATE_APPROVAL)
 })
 
 test("corrections cannot alter add-on names, order, required status or cadence", () => {
@@ -112,12 +123,12 @@ test("corrections cannot alter add-on names, order, required status or cadence",
     const data = input()
     data.approvals = [approval()]
     Object.assign(data.approvals[0].approved.addOns[0], override)
-    assert.throws(() => buildPricingInventory(data, "staging"), /terms changed/)
+    assert.throws(() => buildPricingInventory(data, "staging"), TERMS_CHANGED)
   }
   const data = input()
   data.approvals = [approval()]
   data.approvals[0].approved.addOns = []
-  assert.throws(() => buildPricingInventory(data, "staging"), /terms changed/)
+  assert.throws(() => buildPricingInventory(data, "staging"), TERMS_CHANGED)
 })
 
 test("invalid target cents and protected synthetic fixture corrections are rejected", () => {
@@ -125,11 +136,11 @@ test("invalid target cents and protected synthetic fixture corrections are rejec
     const data = input()
     data.approvals = [approval()]
     data.approvals[0].approved.dailyRate = rate
-    assert.throws(() => buildPricingInventory(data, "staging"), /integer cents/)
+    assert.throws(() => buildPricingInventory(data, "staging"), INTEGER_CENTS)
   }
   const data = input()
   data.approvals = [approval(fixture)]
-  assert.throws(() => buildPricingInventory(data, "staging"), /Synthetic hold fixture/)
+  assert.throws(() => buildPricingInventory(data, "staging"), SYNTHETIC_FIXTURE)
 })
 
 test("versioned unpaid quotes remain in review; active/terminal attempts and paid history are distinguished", () => {
@@ -198,7 +209,7 @@ test("versioned unpaid quotes remain in review; active/terminal attempts and pai
       "payment_attempt_review_do_not_reprice",
       "paid_history_preserve",
       "paid_history_preserve",
-    ],
+    ]
   )
   assert.equal(result.bookingSnapshots[0].quoteVersion, 1)
   assert.equal(result.bookingSnapshots[0].savedQuote.totalAmount, 2000)
@@ -219,31 +230,34 @@ test("unknown booking linkage is surfaced rather than silently omitted", () => {
 })
 
 test("requires explicit matching environment and rejects duplicate listing IDs", () => {
-  assert.throws(() => buildPricingInventory(input(), ""), /Select staging or production/)
-  assert.throws(() => buildPricingInventory(input(), "production"), /environment mismatch/)
+  assert.throws(() => buildPricingInventory(input(), ""), ENVIRONMENT_REQUIRED)
+  assert.throws(() => buildPricingInventory(input(), "production"), ENVIRONMENT_MISMATCH)
   const data = input()
   data.vehicles.push(legacy)
-  assert.throws(() => buildPricingInventory(data, "staging"), /Duplicate vehicle/)
+  assert.throws(() => buildPricingInventory(data, "staging"), DUPLICATE_VEHICLE)
 })
 
-test("CLI writes audit JSON once without overwriting an existing evidence file", (t) => {
+test("CLI writes audit JSON once without overwriting an existing evidence file", () => {
   const root = mkdtempSync(join(tmpdir(), "rental-pricing-inventory-"))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  const source = join(root, "input.json")
-  const output = join(root, "output.json")
-  writeFileSync(source, JSON.stringify(input()))
-  const args = [
-    new URL("./rental-pricing-inventory.mjs", import.meta.url).pathname,
-    "--input",
-    source,
-    "--environment",
-    "staging",
-    "--output",
-    output,
-  ]
-  assert.equal(spawnSync(process.execPath, args).status, 0)
-  const first = readFileSync(output, "utf8")
-  assert.equal(JSON.parse(first).environment, "staging")
-  assert.notEqual(spawnSync(process.execPath, args).status, 0)
-  assert.equal(readFileSync(output, "utf8"), first)
+  try {
+    const source = join(root, "input.json")
+    const output = join(root, "output.json")
+    writeFileSync(source, JSON.stringify(input()))
+    const args = [
+      new URL("./rental-pricing-inventory.mjs", import.meta.url).pathname,
+      "--input",
+      source,
+      "--environment",
+      "staging",
+      "--output",
+      output,
+    ]
+    assert.equal(spawnSync(process.execPath, args).status, 0)
+    const first = readFileSync(output, "utf8")
+    assert.equal(JSON.parse(first).environment, "staging")
+    assert.notEqual(spawnSync(process.execPath, args).status, 0)
+    assert.equal(readFileSync(output, "utf8"), first)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
