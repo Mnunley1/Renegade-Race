@@ -24,9 +24,15 @@ import { ArrowRight, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { RentalPriceConfirmation } from "@/components/rental-price-confirmation"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
-import { centsToDollarInput, dollarsToCents } from "@/lib/rental-money"
+import {
+  centsToDollarInput,
+  dollarsToCents,
+  RENTAL_PRICING_UNIT,
+  rentalPriceConfirmationKey,
+} from "@/lib/rental-money"
 import { isVehicleYear, VEHICLE_YEAR_ERROR } from "@/lib/vehicle-year"
 
 export default function VehiclePage() {
@@ -51,6 +57,7 @@ export default function VehiclePage() {
   const tracks = useQuery(api.tracks.getAll, {})
   const saveDraft = useMutation(api.users.saveOnboardingDraft)
   const draft = useQuery(api.users.getOnboardingDraft, {})
+  const [confirmedPrices, setConfirmedPrices] = useState<string | null>(null)
 
   // Load draft data if available
   useEffect(() => {
@@ -79,6 +86,10 @@ export default function VehiclePage() {
     }
   }, [draft])
 
+  const priceKey = rentalPriceConfirmationKey(formData.dailyRate, draft?.vehicleData?.addOns ?? [])
+  const legacyPrices = !!draft?.vehicleData && draft.vehicleData.pricingUnit !== RENTAL_PRICING_UNIT
+  const pricingConfirmed = draft !== undefined && (!legacyPrices || confirmedPrices === priceKey)
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
@@ -98,14 +109,17 @@ export default function VehiclePage() {
 
   const isFormValid = () =>
     !!(
+      draft !== undefined &&
       formData.make &&
       formData.model &&
       (isVehicleYear(Number(formData.year)) ||
         Object.is(formData.year, draft?.vehicleData?.year)) &&
       (draft?.vehicleData?.dailyRate !== undefined &&
       formData.dailyRate === centsToDollarInput(draft.vehicleData.dailyRate)
-        ? draft.vehicleData.dailyRate > 0
-        : (dollarsToCents(formData.dailyRate) ?? 0) > 0) &&
+        ? legacyPrices && !pricingConfirmed
+          ? draft.vehicleData.dailyRate > 0
+          : draft.vehicleData.dailyRate >= 100
+        : (dollarsToCents(formData.dailyRate) ?? 0) >= 100) &&
       formData.description &&
       formData.street &&
       formData.city &&
@@ -130,8 +144,17 @@ export default function VehiclePage() {
       originalRate !== undefined && formData.dailyRate === centsToDollarInput(originalRate)
         ? originalRate
         : dollarsToCents(formData.dailyRate)
-    if (dailyRate === null || dailyRate <= 0) {
-      toast.error("Enter a valid daily rate of at least $0.01")
+    if (
+      dailyRate === null ||
+      dailyRate <= 0 ||
+      ((dailyRate !== originalRate || pricingConfirmed) && dailyRate < 100)
+    ) {
+      toast.error("Enter a valid daily rate of at least $1.00")
+      return
+    }
+
+    if (legacyPrices && !pricingConfirmed && dailyRate !== draft?.vehicleData?.dailyRate) {
+      toast.error("Review and confirm the daily and add-on prices before saving price changes.")
       return
     }
 
@@ -151,6 +174,7 @@ export default function VehiclePage() {
           model: formData.model,
           year: Number(formData.year),
           dailyRate,
+          ...(pricingConfirmed ? { pricingUnit: RENTAL_PRICING_UNIT } : {}),
           description: formData.description,
           amenities: draft?.vehicleData?.amenities ?? [],
           addOns: draft?.vehicleData?.addOns ?? [],
@@ -282,6 +306,15 @@ export default function VehiclePage() {
                 value={formData.dailyRate}
               />
             </div>
+
+            {legacyPrices && (
+              <RentalPriceConfirmation
+                addOns={draft?.vehicleData?.addOns ?? []}
+                checked={confirmedPrices === priceKey}
+                dailyRate={formData.dailyRate}
+                onCheckedChange={(checked) => setConfirmedPrices(checked ? priceKey : null)}
+              />
+            )}
           </div>
 
           <div className="space-y-2">

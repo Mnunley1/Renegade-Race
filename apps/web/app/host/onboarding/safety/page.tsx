@@ -72,6 +72,12 @@ export default function SafetyPage() {
       return
     }
 
+    if (draft.vehicleData.pricingUnit !== "usd_cents_v1") {
+      toast.error("Review and confirm your rental prices before submitting this listing.")
+      router.push("/host/onboarding/vehicle")
+      return
+    }
+
     let images: Array<{ r2Key: string; isPrimary: boolean; order: number }> = []
     if (draft.images && draft.images.length > 0) {
       images = draft.images
@@ -94,6 +100,7 @@ export default function SafetyPage() {
         model: draft.vehicleData.model,
         year: draft.vehicleData.year,
         dailyRate: draft.vehicleData.dailyRate,
+        pricingUnit: "usd_cents_v1",
         description: draft.vehicleData.description,
         amenities: draft.vehicleData.amenities || [],
         addOns: draft.vehicleData.addOns || [],

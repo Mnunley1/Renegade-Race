@@ -74,6 +74,8 @@ scripts/*
 !scripts/ren6-staging-smoke.py
 !scripts/ren6-staging-smoke.test.py
 !scripts/ren6-staging-smoke.md
+!scripts/rental-pricing-inventory.mjs
+!scripts/rental-pricing-inventory.test.mjs
 packages/backend/scripts/
 
 # Commercial documents are maintained in owner-controlled private storage.

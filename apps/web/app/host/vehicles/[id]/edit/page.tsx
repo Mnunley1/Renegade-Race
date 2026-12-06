@@ -40,6 +40,7 @@ import { useParams, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import Image from "@/components/public-image"
+import { RentalPriceConfirmation } from "@/components/rental-price-confirmation"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
@@ -50,7 +51,12 @@ import {
 } from "@/lib/image-validation"
 import { r2Url } from "@/lib/r2-url"
 import { formatRentalUsd } from "@/lib/rental-checkout"
-import { centsToDollarInput, dollarsToCents } from "@/lib/rental-money"
+import {
+  centsToDollarInput,
+  dollarsToCents,
+  RENTAL_PRICING_UNIT,
+  rentalPriceConfirmationKey,
+} from "@/lib/rental-money"
 import { listingImageUploadApi } from "@/lib/vehicle-upload-api"
 import { isVehicleYear, VEHICLE_YEAR_ERROR } from "@/lib/vehicle-year"
 
@@ -63,6 +69,7 @@ export default function EditVehiclePage() {
   const router = useRouter()
   const vehicleId = params.id as string
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [confirmedPrices, setConfirmedPrices] = useState<string | null>(null)
 
   // Fetch vehicle and tracks from Convex
   const vehicle = useQuery(
@@ -111,7 +118,7 @@ export default function EditVehiclePage() {
     model: "",
     year: 0,
     dailyRate: "",
-    damageDepositAmount: 0,
+    damageDepositAmount: "",
     description: "",
     horsepower: 0,
     transmission: "",
@@ -129,6 +136,10 @@ export default function EditVehiclePage() {
     zipCode: "",
   })
 
+  const editablePriceKey = rentalPriceConfirmationKey(formData.dailyRate, formData.addOns)
+  const priceKey = JSON.stringify([vehicleId, editablePriceKey])
+  const legacyPrices = !!vehicle && vehicle.pricingUnit !== RENTAL_PRICING_UNIT
+
   // Populate form data when vehicle loads
   useEffect(() => {
     if (vehicle) {
@@ -138,9 +149,10 @@ export default function EditVehiclePage() {
         model: vehicle.model || "",
         year: vehicle.year ?? 0,
         dailyRate: centsToDollarInput(vehicle.dailyRate ?? 0),
-        damageDepositAmount: vehicle.damageDepositAmount
-          ? Math.round(vehicle.damageDepositAmount / 100)
-          : 0,
+        damageDepositAmount:
+          vehicle.damageDepositAmount === undefined
+            ? ""
+            : centsToDollarInput(vehicle.damageDepositAmount),
         description: vehicle.description || "",
         horsepower: vehicle.horsepower || 0,
         transmission: vehicle.transmission || "",
@@ -205,10 +217,7 @@ export default function EditVehiclePage() {
     setFormData({
       ...formData,
       [name]:
-        name === "year" ||
-        name === "damageDepositAmount" ||
-        name === "horsepower" ||
-        name === "mileage"
+        name === "year" || name === "horsepower" || name === "mileage"
           ? value === ""
             ? ""
             : Number(value)
@@ -524,8 +533,29 @@ export default function EditVehiclePage() {
     // Preserve legacy stored values when this field was not changed.
     const rateUnchanged = formData.dailyRate === centsToDollarInput(vehicle.dailyRate)
     const dailyRate = rateUnchanged ? vehicle.dailyRate : dollarsToCents(formData.dailyRate)
-    if (dailyRate === null || dailyRate < 0 || (!rateUnchanged && dailyRate === 0)) {
-      toast.error("Enter a valid daily rate of at least $0.01")
+    const authoredRate = !rateUnchanged || confirmedPrices === priceKey
+    if (dailyRate === null || dailyRate < 0 || (authoredRate && dailyRate < 100)) {
+      toast.error("Enter a valid daily rate of at least $1.00")
+      return
+    }
+    const originalDeposit = vehicle.damageDepositAmount
+    const depositUnchanged =
+      formData.damageDepositAmount ===
+      (originalDeposit === undefined ? "" : centsToDollarInput(originalDeposit))
+    const damageDepositAmount = depositUnchanged
+      ? originalDeposit
+      : dollarsToCents(formData.damageDepositAmount || "0")
+    if (damageDepositAmount === null) {
+      toast.error("Enter a valid nonnegative damage deposit in USD")
+      return
+    }
+    const pricingChanged =
+      !rateUnchanged ||
+      rentalPriceConfirmationKey(centsToDollarInput(vehicle.dailyRate), vehicle.addOns ?? []) !==
+        editablePriceKey
+    const pricingConfirmed = !legacyPrices || confirmedPrices === priceKey
+    if (pricingChanged && !pricingConfirmed) {
+      toast.error("Review and confirm the daily and add-on prices before saving price changes.")
       return
     }
     setIsSubmitting(true)
@@ -541,16 +571,15 @@ export default function EditVehiclePage() {
         model: formData.model || undefined,
         year: Object.is(formData.year, vehicle.year) ? undefined : formData.year,
         dailyRate,
-        damageDepositAmount: formData.damageDepositAmount
-          ? formData.damageDepositAmount * 100
-          : undefined,
+        ...(pricingConfirmed ? { pricingUnit: RENTAL_PRICING_UNIT } : {}),
+        damageDepositAmount,
         description: formData.description || undefined,
         horsepower: formData.horsepower || undefined,
         transmission: formData.transmission || undefined,
         drivetrain: formData.drivetrain || undefined,
         engineType: formData.engineType || undefined,
         mileage: formData.mileage || undefined,
-        addOns: formData.addOns.length > 0 ? formData.addOns : undefined,
+        addOns: formData.addOns,
         address,
       })
 
@@ -881,6 +910,7 @@ export default function EditVehiclePage() {
                   name="damageDepositAmount"
                   onChange={handleChange}
                   placeholder="Optional"
+                  step="any"
                   type="number"
                   value={formData.damageDepositAmount}
                 />
@@ -889,6 +919,15 @@ export default function EditVehiclePage() {
                 </p>
               </div>
             </div>
+
+            {legacyPrices && (
+              <RentalPriceConfirmation
+                addOns={formData.addOns}
+                checked={confirmedPrices === priceKey}
+                dailyRate={formData.dailyRate}
+                onCheckedChange={(checked) => setConfirmedPrices(checked ? priceKey : null)}
+              />
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="description">Description *</Label>
@@ -1066,6 +1105,7 @@ export default function EditVehiclePage() {
                           <Edit className="size-4" />
                         </Button>
                         <Button
+                          aria-label={`Remove ${addOn.name}`}
                           onClick={() => removeAddOn(index)}
                           size="sm"
                           type="button"

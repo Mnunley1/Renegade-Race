@@ -1,10 +1,10 @@
 // convex/schema.ts
 import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
-import { paidSeatTerms, paidSeatContext, paidSeatQuote } from "./paidSeatValidators"
-import { refundObservation, settlementEvidence } from "./rentalSettlementValidators"
+import { fullCaptureProof, fullRefundKind, fullRefundStatus } from "./paidSeatFullRefundValidators"
 import { seatAttemptStatus } from "./paidSeatPaymentValidators"
-import { fullRefundKind, fullRefundStatus, fullCaptureProof } from "./paidSeatFullRefundValidators"
+import { paidSeatContext, paidSeatQuote, paidSeatTerms } from "./paidSeatValidators"
+import { refundObservation, settlementEvidence } from "./rentalSettlementValidators"
 
 export default defineSchema({
   paidSeatFullRefundPlans: defineTable({
@@ -500,6 +500,7 @@ export default defineSchema({
             model: v.string(),
             year: v.number(),
             dailyRate: v.number(),
+            pricingUnit: v.optional(v.literal("usd_cents_v1")),
             description: v.string(),
             horsepower: v.optional(v.number()),
             transmission: v.optional(v.string()),
@@ -556,6 +557,7 @@ export default defineSchema({
     model: v.string(),
     year: v.number(),
     dailyRate: v.number(),
+    pricingUnit: v.optional(v.literal("usd_cents_v1")),
     damageDepositAmount: v.optional(v.number()), // Refundable deposit in cents for ACH/debit invoice payments
     description: v.string(),
     horsepower: v.optional(v.number()),

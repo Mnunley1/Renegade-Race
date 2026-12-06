@@ -16,10 +16,11 @@ import { additionalDeletionBlockers } from "./accountDeletionChecks"
 import { assertAccountsAvailable, deletionIntent } from "./accountDeletionGuards"
 import { deletionProvider } from "./clerkDeletion"
 import { getWelcomeEmailTemplate, sendTransactionalEmail } from "./emails"
+import { recoveryCase } from "./payoutRecovery"
 import { isEarlyAdopterPromoActive, resolvePlatformFeePercentage } from "./pricing"
 import { clearDraftUploads, requireDraftUpload, requireProfileUpload } from "./r2"
+import { rentalPricingUnitForWrite } from "./rentalPricingUnits"
 import { retrieveLinkedConnectAccount } from "./stripeOwnership"
-import { recoveryCase } from "./payoutRecovery"
 import { accountRevocation } from "./stripeRevocations"
 import {
   NULLISH_NAME_RE,
@@ -1252,6 +1253,7 @@ export const saveOnboardingDraft = mutation({
         model: v.string(),
         year: v.number(),
         dailyRate: v.number(),
+        pricingUnit: v.optional(v.literal("usd_cents_v1")),
         description: v.string(),
         horsepower: v.optional(v.number()),
         transmission: v.optional(v.string()),
@@ -1302,6 +1304,15 @@ export const saveOnboardingDraft = mutation({
       requireVehicleYear(args.vehicleData.year)
     }
 
+    const vehicleData = args.vehicleData
+      ? {
+          ...args.vehicleData,
+          pricingUnit: rentalPricingUnitForWrite(args.vehicleData, currentDraft.vehicleData, {
+            draft: true,
+          }),
+        }
+      : currentDraft.vehicleData
+
     if (args.images) {
       const keys = new Set(args.images.map((image) => image.r2Key))
       if (keys.size !== args.images.length) throw new Error("Choose distinct onboarding photos")
@@ -1312,7 +1323,7 @@ export const saveOnboardingDraft = mutation({
     const updatedDraft = {
       ...currentDraft,
       address: args.address ?? currentDraft.address,
-      vehicleData: args.vehicleData ?? currentDraft.vehicleData,
+      vehicleData,
       images: args.images ?? currentDraft.images,
       currentStep: args.currentStep ?? currentDraft.currentStep,
       lastSavedAt: Date.now(),

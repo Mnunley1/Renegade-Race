@@ -22,7 +22,14 @@ const mock = vi.hoisted(() => ({
   handleError: vi.fn(),
 }))
 const draft = {
-  vehicleData: { make: "Test", model: "Car", year: 2020, dailyRate: 100, description: "Fixture" },
+  vehicleData: {
+    pricingUnit: "usd_cents_v1",
+    make: "Test",
+    model: "Car",
+    year: 2020,
+    dailyRate: 100,
+    description: "Fixture",
+  },
   address: { street: "1 Test St", city: "Test", state: "NC", zipCode: "00000" },
   images: [{ r2Key: "legacy-unverified-photo", isPrimary: true, order: 0 }],
 }

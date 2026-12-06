@@ -24,3 +24,21 @@ export function centsToDollarInput(cents: number): string {
   const amount = BigInt(cents)
   return `${amount / 100n}.${String(amount % 100n).padStart(2, "0")}`
 }
+
+export const RENTAL_PRICING_UNIT = "usd_cents_v1" as const
+
+/** A confirmation applies to these exact editable prices, not later edits. */
+export function rentalPriceConfirmationKey(
+  dailyRate: string,
+  addOns: ReadonlyArray<{
+    name: string
+    price: number
+    priceType?: "daily" | "one-time"
+    isRequired?: boolean
+  }>
+) {
+  return JSON.stringify([
+    dailyRate,
+    addOns.map(({ name, price, priceType, isRequired }) => [name, price, priceType, isRequired]),
+  ])
+}

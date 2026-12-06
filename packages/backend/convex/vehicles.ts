@@ -13,6 +13,7 @@ import { checkAdmin, isAdminIdentity } from "./admin"
 import { calculateDistance } from "./geocoding"
 import { attachVehicleUpload, removeVehicleUpload } from "./r2"
 import { getRentalConflicts } from "./rentalAvailability"
+import { rentalPricingUnitForWrite } from "./rentalPricingUnits"
 import { publicUserProfile, userProfileWithAdminContact } from "./userProfile"
 import { canReadVehicleDetails } from "./vehicleLifecycle"
 import { normalizeMake } from "./vehicleMakes"
@@ -480,6 +481,7 @@ export const createVehicleWithImages = mutation({
     model: v.string(),
     year: v.number(),
     dailyRate: v.number(),
+    pricingUnit: v.optional(v.literal("usd_cents_v1")),
     damageDepositAmount: v.optional(v.number()),
     description: v.string(),
     horsepower: v.optional(v.number()),
@@ -545,6 +547,7 @@ export const createVehicleWithImages = mutation({
     const userId = identity.subject
     const now = Date.now()
     requireVehicleYear(args.year)
+    const pricingUnit = rentalPricingUnitForWrite(args)
 
     // Schema requires trackId; fall back to the first active track when omitted.
     let trackId = args.trackId
@@ -567,6 +570,7 @@ export const createVehicleWithImages = mutation({
       model: args.model,
       year: args.year,
       dailyRate: args.dailyRate,
+      pricingUnit,
       damageDepositAmount: args.damageDepositAmount,
       description: args.description,
       horsepower: args.horsepower,
@@ -666,6 +670,7 @@ export const update = mutation({
     model: v.optional(v.string()),
     year: v.optional(v.number()),
     dailyRate: v.optional(v.number()),
+    pricingUnit: v.optional(v.literal("usd_cents_v1")),
     damageDepositAmount: v.optional(v.number()),
     description: v.optional(v.string()),
     horsepower: v.optional(v.number()),
@@ -739,6 +744,16 @@ export const update = mutation({
     if (args.year !== undefined && !Object.is(args.year, vehicle.year))
       requireVehicleYear(args.year)
 
+    const pricingUnit = rentalPricingUnitForWrite(
+      {
+        dailyRate: args.dailyRate ?? vehicle.dailyRate,
+        addOns: args.addOns ?? vehicle.addOns,
+        damageDepositAmount: args.damageDepositAmount ?? vehicle.damageDepositAmount,
+        pricingUnit: args.pricingUnit,
+      },
+      vehicle
+    )
+
     // Check if address changed and needs geocoding
     const addressChanged =
       args.address && (!vehicle.address || vehicle.address.zipCode !== args.address.zipCode)
@@ -749,6 +764,7 @@ export const update = mutation({
     // Save the address without coordinates first (geocoding happens async)
     await ctx.db.patch(args.id, {
       ...updateData,
+      pricingUnit,
       ...(updateData.make !== undefined ? { make: normalizeMake(updateData.make) } : {}),
       updatedAt: Date.now(),
     })
