@@ -154,7 +154,7 @@ export default function CreateVehiclePage() {
       vehicleFormData.make &&
       vehicleFormData.model &&
       isVehicleYear(Number(vehicleFormData.year)) &&
-      (dollarsToCents(vehicleFormData.dailyRate) ?? 0) > 0 &&
+      (dollarsToCents(vehicleFormData.dailyRate) ?? 0) >= 100 &&
       vehicleFormData.description &&
       vehicleFormData.horsepower &&
       vehicleFormData.transmission &&
@@ -301,9 +301,17 @@ export default function CreateVehiclePage() {
     }
 
     const dailyRate = dollarsToCents(vehicleFormData.dailyRate)
-    if (dailyRate === null || dailyRate <= 0) {
-      toast.error("Enter a valid daily rate of at least $0.01")
+    if (dailyRate === null || dailyRate < 100) {
+      toast.error("Enter a valid daily rate of at least $1.00")
       setCurrentStep(1)
+      return
+    }
+
+    const damageDepositAmount = vehicleFormData.damageDepositAmount
+      ? dollarsToCents(vehicleFormData.damageDepositAmount)
+      : undefined
+    if (damageDepositAmount === null) {
+      toast.error("Enter a valid nonnegative damage deposit in USD")
       return
     }
 
@@ -315,9 +323,8 @@ export default function CreateVehiclePage() {
         model: vehicleFormData.model,
         year: Number(vehicleFormData.year),
         dailyRate,
-        damageDepositAmount: vehicleFormData.damageDepositAmount
-          ? Number(vehicleFormData.damageDepositAmount) * 100
-          : undefined,
+        pricingUnit: "usd_cents_v1",
+        damageDepositAmount,
         description: vehicleFormData.description,
         horsepower: Number(vehicleFormData.horsepower),
         transmission: vehicleFormData.transmission,

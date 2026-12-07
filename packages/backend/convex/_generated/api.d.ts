@@ -71,6 +71,8 @@ import type * as reliability from "../reliability.js";
 import type * as reliabilityMetrics from "../reliabilityMetrics.js";
 import type * as rentalAvailability from "../rentalAvailability.js";
 import type * as rentalCompletions from "../rentalCompletions.js";
+import type * as rentalPricingReview from "../rentalPricingReview.js";
+import type * as rentalPricingUnits from "../rentalPricingUnits.js";
 import type * as rentalQuote from "../rentalQuote.js";
 import type * as rentalRefunds from "../rentalRefunds.js";
 import type * as rentalSettlement from "../rentalSettlement.js";
@@ -188,6 +190,8 @@ declare const fullApi: ApiFromModules<{
   reliabilityMetrics: typeof reliabilityMetrics;
   rentalAvailability: typeof rentalAvailability;
   rentalCompletions: typeof rentalCompletions;
+  rentalPricingReview: typeof rentalPricingReview;
+  rentalPricingUnits: typeof rentalPricingUnits;
   rentalQuote: typeof rentalQuote;
   rentalRefunds: typeof rentalRefunds;
   rentalSettlement: typeof rentalSettlement;

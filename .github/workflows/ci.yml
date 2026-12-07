@@ -51,6 +51,8 @@ jobs:
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @renegade/backend test
+      - name: Pricing correction inventory safeguards
+        run: node --test scripts/rental-pricing-inventory.test.mjs
 
   web-tests:
     name: Web Tests

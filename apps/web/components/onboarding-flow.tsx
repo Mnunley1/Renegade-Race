@@ -25,6 +25,7 @@ import { ArrowRight, Loader2, Plus, Upload, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { RentalPriceConfirmation } from "@/components/rental-price-confirmation"
 import type { Id } from "@/lib/convex"
 import { api } from "@/lib/convex"
 import { handleErrorWithContext } from "@/lib/error-handler"
@@ -35,7 +36,12 @@ import {
   needsVehiclePhotoReupload,
 } from "@/lib/image-validation"
 import { formatRentalUsd } from "@/lib/rental-checkout"
-import { centsToDollarInput, dollarsToCents } from "@/lib/rental-money"
+import {
+  centsToDollarInput,
+  dollarsToCents,
+  RENTAL_PRICING_UNIT,
+  rentalPriceConfirmationKey,
+} from "@/lib/rental-money"
 import { onboardingImageUploadApi } from "@/lib/vehicle-upload-api"
 import { isVehicleYear, VEHICLE_YEAR_ERROR } from "@/lib/vehicle-year"
 
@@ -67,6 +73,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
   // Shared queries and mutations
   const tracks = useQuery(api.tracks.getAll, {})
   const draft = useQuery(api.users.getOnboardingDraft, {})
+  const [confirmedPrices, setConfirmedPrices] = useState<string | null>(null)
   const saveDraft = useMutation(api.users.saveOnboardingDraft)
   const uploadFile = useUploadFile(onboardingImageUploadApi)
   const createVehicleWithImages = useMutation(api.vehicles.createVehicleWithImages)
@@ -173,6 +180,13 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
     }
   }, [draft?.currentStep])
 
+  const priceKey = rentalPriceConfirmationKey(
+    vehicleFormData.dailyRate,
+    draft?.vehicleData?.addOns ?? []
+  )
+  const legacyPrices = !!draft?.vehicleData && draft.vehicleData.pricingUnit !== RENTAL_PRICING_UNIT
+  const pricingConfirmed = draft !== undefined && (!legacyPrices || confirmedPrices === priceKey)
+
   // Step 1 Handlers
   const handleVehicleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -194,14 +208,17 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
 
   const isVehicleFormValid = () =>
     !!(
+      draft !== undefined &&
       vehicleFormData.make &&
       vehicleFormData.model &&
       (isVehicleYear(Number(vehicleFormData.year)) ||
         Object.is(vehicleFormData.year, draft?.vehicleData?.year)) &&
       (draft?.vehicleData?.dailyRate !== undefined &&
       vehicleFormData.dailyRate === centsToDollarInput(draft.vehicleData.dailyRate)
-        ? draft.vehicleData.dailyRate > 0
-        : (dollarsToCents(vehicleFormData.dailyRate) ?? 0) > 0) &&
+        ? legacyPrices && !pricingConfirmed
+          ? draft.vehicleData.dailyRate > 0
+          : draft.vehicleData.dailyRate >= 100
+        : (dollarsToCents(vehicleFormData.dailyRate) ?? 0) >= 100) &&
       vehicleFormData.description &&
       vehicleFormData.horsepower &&
       vehicleFormData.transmission &&
@@ -232,8 +249,17 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
       originalRate !== undefined && vehicleFormData.dailyRate === centsToDollarInput(originalRate)
         ? originalRate
         : dollarsToCents(vehicleFormData.dailyRate)
-    if (dailyRate === null || dailyRate <= 0) {
-      toast.error("Enter a valid daily rate of at least $0.01")
+    if (
+      dailyRate === null ||
+      dailyRate <= 0 ||
+      ((dailyRate !== originalRate || pricingConfirmed) && dailyRate < 100)
+    ) {
+      toast.error("Enter a valid daily rate of at least $1.00")
+      return
+    }
+
+    if (legacyPrices && !pricingConfirmed && dailyRate !== draft?.vehicleData?.dailyRate) {
+      toast.error("Review and confirm the daily and add-on prices before saving price changes.")
       return
     }
 
@@ -252,6 +278,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
           model: vehicleFormData.model,
           year: Number(vehicleFormData.year),
           dailyRate,
+          ...(pricingConfirmed ? { pricingUnit: RENTAL_PRICING_UNIT } : {}),
           description: vehicleFormData.description,
           horsepower: Number(vehicleFormData.horsepower),
           transmission: vehicleFormData.transmission,
@@ -465,6 +492,12 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
       return
     }
 
+    if (draft.vehicleData.pricingUnit !== RENTAL_PRICING_UNIT) {
+      toast.error("Review and confirm your rental prices before submitting this listing.")
+      setCurrentStep(1)
+      return
+    }
+
     let imagesData: Array<{ r2Key: string; isPrimary: boolean; order: number }> = []
     if (draft.images && draft.images.length > 0) {
       imagesData = draft.images
@@ -486,6 +519,7 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
         model: draft.vehicleData.model,
         year: draft.vehicleData.year,
         dailyRate: draft.vehicleData.dailyRate,
+        pricingUnit: RENTAL_PRICING_UNIT,
         description: draft.vehicleData.description,
         horsepower: draft.vehicleData.horsepower,
         transmission: draft.vehicleData.transmission,
@@ -638,6 +672,15 @@ export function OnboardingFlow({ initialStep = 1 }: { initialStep?: number }) {
                   />
                 </div>
               </div>
+
+              {legacyPrices && (
+                <RentalPriceConfirmation
+                  addOns={draft?.vehicleData?.addOns ?? []}
+                  checked={confirmedPrices === priceKey}
+                  dailyRate={vehicleFormData.dailyRate}
+                  onCheckedChange={(checked) => setConfirmedPrices(checked ? priceKey : null)}
+                />
+              )}
 
               <div className="grid gap-6 md:grid-cols-3">
                 <div className="space-y-2">

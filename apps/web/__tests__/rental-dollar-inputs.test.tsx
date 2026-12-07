@@ -3,6 +3,7 @@ import { getFunctionName } from "convex/server"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import AmenitiesPage from "@/app/host/onboarding/amenities/page"
+import SafetyPage from "@/app/host/onboarding/safety/page"
 import OnboardingVehiclePage from "@/app/host/onboarding/vehicle/page"
 import EditVehiclePage from "@/app/host/vehicles/[id]/edit/page"
 import CreateVehiclePage from "@/app/host/vehicles/new/page"
@@ -70,6 +71,7 @@ const vehicle = {
   model: "Synthetic",
   year: 2026,
   dailyRate: 1023,
+  pricingUnit: "usd_cents_v1",
   description: "Synthetic rental",
   horsepower: 200,
   transmission: "Manual",
@@ -163,7 +165,7 @@ describe("rental dollar input boundaries", () => {
   })
 
   it("preserves an existing zero rate on an unrelated edit", async () => {
-    mock.vehicle = { ...vehicle, dailyRate: 0 }
+    mock.vehicle = { ...vehicle, dailyRate: 0, pricingUnit: undefined }
     const { container } = render(<EditVehiclePage />)
     submitEdit(container)
     await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
@@ -190,7 +192,12 @@ describe("rental dollar input boundaries", () => {
   })
 
   it("does not repair fractional historical cents during an unrelated edit", async () => {
-    mock.vehicle = { ...vehicle, dailyRate: 10.23, addOns: [{ name: "Legacy", price: 2.37 }] }
+    mock.vehicle = {
+      ...vehicle,
+      dailyRate: 10.23,
+      pricingUnit: undefined,
+      addOns: [{ name: "Legacy", price: 2.37 }],
+    }
     const { container } = render(<EditVehiclePage />)
     expect(rate()).toHaveValue(0.1023)
     fireEvent.click(screen.getByRole("button", { name: "Edit Legacy" }))
@@ -257,7 +264,10 @@ describe("rental dollar input boundaries", () => {
   })
 
   it("preserves fractional legacy draft prices when untouched", async () => {
-    mock.draft = { ...draft, vehicleData: { ...draft.vehicleData, dailyRate: 10.23 } }
+    mock.draft = {
+      ...draft,
+      vehicleData: { ...draft.vehicleData, dailyRate: 10.23, pricingUnit: undefined },
+    }
     render(<OnboardingVehiclePage />)
     fireEvent.click(screen.getByRole("button", { name: "Continue to Photos" }))
     await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
@@ -345,6 +355,7 @@ describe("rental dollar input boundaries", () => {
     expect(mock.mutate.mock.calls[0]?.[0]).toMatchObject({
       dailyRate: 1023,
       addOns: [{ name: "Helmet", price: 238 }],
+      pricingUnit: "usd_cents_v1",
     })
   })
 
@@ -356,4 +367,215 @@ describe("rental dollar input boundaries", () => {
     expect(screen.getByRole("button", { name: "Continue to Photos" })).toBeDisabled()
     expect(mock.mutate).not.toHaveBeenCalled()
   })
+})
+
+describe("explicit rental price-unit confirmation", () => {
+  const confirmPrices = () =>
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "I confirm these daily and add-on prices are the intended USD amounts.",
+      })
+    )
+
+  it("preserves a legacy listing on an unrelated save without marking its units verified", async () => {
+    mock.vehicle = { ...vehicle, pricingUnit: undefined, dailyRate: 1000 }
+    const { container } = render(<EditVehiclePage />)
+    expect(rate()).toHaveValue(10)
+    expect(screen.getByText("$10.00/day")).toBeVisible()
+    change("Description (Optional)", "Updated description")
+    submitEdit(container)
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0]).toMatchObject({ dailyRate: 1000 })
+    expect(mock.mutate.mock.calls[0]?.[0]).not.toHaveProperty("pricingUnit")
+  })
+
+  it("requires confirmation for legacy price edits and converts the confirmed USD amount once", async () => {
+    mock.vehicle = { ...vehicle, pricingUnit: undefined, dailyRate: 1000 }
+    const { container } = render(<EditVehiclePage />)
+    change("Daily Rate ($) *", "1000")
+    submitEdit(container)
+    expect(mock.mutate).not.toHaveBeenCalled()
+    expect(mock.error).toHaveBeenCalledWith(
+      "Review and confirm the daily and add-on prices before saving price changes."
+    )
+    confirmPrices()
+    submitEdit(container)
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0]).toMatchObject({
+      dailyRate: 100000,
+      pricingUnit: "usd_cents_v1",
+      addOns: vehicle.addOns,
+    })
+  })
+
+  it("invalidates a confirmation after another rate edit", () => {
+    mock.vehicle = { ...vehicle, pricingUnit: undefined }
+    const { container } = render(<EditVehiclePage />)
+    confirmPrices()
+    change("Daily Rate ($) *", "50")
+    expect(
+      screen.getByRole("checkbox", {
+        name: "I confirm these daily and add-on prices are the intended USD amounts.",
+      })
+    ).not.toBeChecked()
+    submitEdit(container)
+    expect(mock.mutate).not.toHaveBeenCalled()
+  })
+
+  it("requires renewed confirmation after removing an add-on and sends the empty list", async () => {
+    mock.vehicle = { ...vehicle, pricingUnit: undefined }
+    const { container } = render(<EditVehiclePage />)
+    confirmPrices()
+    fireEvent.click(screen.getByRole("button", { name: "Remove Helmet" }))
+    submitEdit(container)
+    expect(mock.mutate).not.toHaveBeenCalled()
+    confirmPrices()
+    submitEdit(container)
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0]).toMatchObject({
+      addOns: [],
+      pricingUnit: "usd_cents_v1",
+    })
+  })
+
+  it("keeps a valid cent marker on ordinary current-client edits without another confirmation", async () => {
+    const { container } = render(<EditVehiclePage />)
+    expect(screen.queryByRole("region", { name: "Review legacy rental prices" })).toBeNull()
+    change("Daily Rate ($) *", "19.99")
+    submitEdit(container)
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0]).toMatchObject({
+      dailyRate: 1999,
+      pricingUnit: "usd_cents_v1",
+    })
+  })
+
+  it("preserves a non-round existing damage deposit on an unrelated save", async () => {
+    mock.vehicle = { ...vehicle, damageDepositAmount: 1001 }
+    const { container } = render(<EditVehiclePage />)
+    expect(screen.getByLabelText("ACH Damage Deposit ($)")).toHaveValue(10.01)
+    change("Description (Optional)", "Updated description")
+    submitEdit(container)
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0].damageDepositAmount).toBe(1001)
+  })
+
+  it.each([
+    OnboardingVehiclePage,
+    OnboardingFlow,
+  ])("keeps legacy draft money unverified on unrelated saves", async (Form) => {
+    mock.draft = {
+      ...draft,
+      vehicleData: { ...draft.vehicleData, pricingUnit: undefined, dailyRate: 1000 },
+    }
+    render(<Form />)
+    change("Description *", "Unrelated draft edit")
+    fireEvent.click(screen.getByRole("button", { name: "Continue to Photos" }))
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0].vehicleData).toMatchObject({
+      dailyRate: 1000,
+      addOns: vehicle.addOns,
+    })
+    expect(mock.mutate.mock.calls[0]?.[0].vehicleData).not.toHaveProperty("pricingUnit")
+  })
+
+  it.each([
+    OnboardingVehiclePage,
+    OnboardingFlow,
+  ])("marks legacy draft prices only after explicit confirmation", async (Form) => {
+    mock.draft = {
+      ...draft,
+      vehicleData: { ...draft.vehicleData, pricingUnit: undefined, dailyRate: 1000 },
+    }
+    render(<Form />)
+    change("Daily Rate ($) *", "1000")
+    fireEvent.click(screen.getByRole("button", { name: "Continue to Photos" }))
+    expect(mock.mutate).not.toHaveBeenCalled()
+    confirmPrices()
+    fireEvent.click(screen.getByRole("button", { name: "Continue to Photos" }))
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0].vehicleData).toMatchObject({
+      dailyRate: 100000,
+      pricingUnit: "usd_cents_v1",
+    })
+  })
+
+  it.each([
+    SafetyPage,
+    () => <OnboardingFlow initialStep={5} />,
+  ])("does not publish an unconfirmed legacy draft", (Form) => {
+    mock.draft = { ...draft, vehicleData: { ...draft.vehicleData, pricingUnit: undefined } }
+    render(<Form />)
+    for (const checkbox of screen.getAllByRole("checkbox")) fireEvent.click(checkbox)
+    fireEvent.click(screen.getByRole("button", { name: "Submit Listing" }))
+    expect(mock.mutate).not.toHaveBeenCalled()
+    expect(mock.error).toHaveBeenCalledWith(
+      "Review and confirm your rental prices before submitting this listing."
+    )
+  })
+})
+
+describe("daily rate booking minimum", () => {
+  it.each([
+    "0.01",
+    "0.99",
+  ])("rejects an authored %s dollar edit below the existing $1 booking minimum", (value) => {
+    const { container } = render(<EditVehiclePage />)
+    change("Daily Rate ($) *", value)
+    submitEdit(container)
+    expect(mock.mutate).not.toHaveBeenCalled()
+    expect(mock.error).toHaveBeenCalledWith("Enter a valid daily rate of at least $1.00")
+  })
+  it("accepts exactly one dollar as 100 cents", async () => {
+    const { container } = render(<EditVehiclePage />)
+    change("Daily Rate ($) *", "1.00")
+    submitEdit(container)
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0]).toMatchObject({
+      dailyRate: 100,
+      pricingUnit: "usd_cents_v1",
+    })
+  })
+  it.each([
+    OnboardingVehiclePage,
+    OnboardingFlow,
+  ])("disables continuing with a newly authored sub-dollar draft rate", (Form) => {
+    render(<Form />)
+    change("Daily Rate ($) *", "0.99")
+    expect(screen.getByRole("button", { name: "Continue to Photos" })).toBeDisabled()
+    expect(mock.mutate).not.toHaveBeenCalled()
+  })
+  it("preserves an untouched sub-dollar legacy value on a nonfinancial save", async () => {
+    mock.vehicle = { ...vehicle, pricingUnit: undefined, dailyRate: 50 }
+    const { container } = render(<EditVehiclePage />)
+    change("Description (Optional)", "Unrelated edit")
+    submitEdit(container)
+    await waitFor(() => expect(mock.mutate).toHaveBeenCalled())
+    expect(mock.mutate.mock.calls[0]?.[0]).toMatchObject({ dailyRate: 50 })
+    expect(mock.mutate.mock.calls[0]?.[0]).not.toHaveProperty("pricingUnit")
+  })
+  it("does not confirm an untouched sub-dollar legacy value as valid pricing", () => {
+    mock.vehicle = { ...vehicle, pricingUnit: undefined, dailyRate: 50 }
+    const { container } = render(<EditVehiclePage />)
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "I confirm these daily and add-on prices are the intended USD amounts.",
+      })
+    )
+    submitEdit(container)
+    expect(mock.mutate).not.toHaveBeenCalled()
+    expect(mock.error).toHaveBeenCalledWith("Enter a valid daily rate of at least $1.00")
+  })
+})
+
+it.each([
+  OnboardingVehiclePage,
+  OnboardingFlow,
+])("waits for the saved draft before accepting price writes", (Form) => {
+  const { rerender } = render(<Form />)
+  expect(screen.getByRole("button", { name: "Continue to Photos" })).toBeEnabled()
+  mock.draft = undefined
+  rerender(<Form />)
+  expect(screen.getByRole("button", { name: "Continue to Photos" })).toBeDisabled()
+  expect(mock.mutate).not.toHaveBeenCalled()
 })
