@@ -1,8 +1,11 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
+import { NextResponse } from "next/server"
+import { racingEngineerDemoEnabled } from "./lib/racingengineer-demo"
 import { convexSiteOrigin } from "./lib/return-photo"
 
 const isPublicRoute = createRouteMatcher([
   "/",
+  "/demo/racingengineer",
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/verify-email(.*)",
@@ -27,6 +30,12 @@ const isPublicRoute = createRouteMatcher([
 
 export default clerkMiddleware(
   async (auth, request) => {
+    if (
+      request.nextUrl.pathname === "/demo/racingengineer" &&
+      !racingEngineerDemoEnabled(process.env)
+    ) {
+      return new NextResponse("Not found", { status: 404 })
+    }
     if (!isPublicRoute(request)) {
       await auth.protect()
     }
